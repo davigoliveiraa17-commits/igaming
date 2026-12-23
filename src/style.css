@@ -108,8 +108,8 @@ a { color: inherit; }
 .money small { display: block; font-size: 13px; color: #c5d8ff; }
 .money b { font-size: 19px; font-variant-numeric: tabular-nums; }
 .add { min-height: 44px; display: grid; place-items: center; padding: 0 16px; border-radius: 13px; background: var(--sun); color: var(--ink); font-weight: 800; text-decoration: none; }
-.tabs { position: fixed; inset: auto 0 0; z-index: 8; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--deep); border-top: 3px solid var(--blue); }
-.tabs a { display: grid; justify-items: center; align-content: center; min-height: 62px; font-size: 13px; gap: 1px; }
+.tabs { position: fixed; inset: auto 0 0; z-index: 8; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--deep); border-top: 3px solid var(--blue); }
+.tabs a { display: grid; justify-items: center; align-content: center; min-height: 62px; font-size: clamp(11px, 3.3vw, 13px); gap: 1px; }
 .tabs [aria-current], .links [aria-current] { color: var(--sun); }
 .page { padding-block: 16px 90px; display: grid; gap: 16px; }
 .page h1 { font-size: 36px; }
@@ -211,3 +211,44 @@ a:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; border-rad
 @keyframes grow { from { transform: scale(.4); } 60% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .super .piece { animation: none; } }
 @media (max-height: 700px) { body.play.blocos main { gap: 8px; padding: 8px 16px; } .slot { height: 80px; } }
+
+/* conta, entrada e níveis de usuário */
+.stack { display: grid; gap: 13px; align-content: start; }
+[hidden] { display: none !important; }
+button.add { border: 0; }
+.door { width: 100%; max-width: 460px; margin-inline: auto; }
+.page h3 { margin: 0; font-size: 17px; }
+.peek { min-height: 44px; padding: 0 4px; background: none; color: var(--blue); font-weight: 700; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700; }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--blue); }
+[aria-busy=true] { opacity: .7; cursor: progress; }
+a.sheet { text-decoration: none; }
+.slim { padding: 12px 16px; }
+.rank { display: flex; align-items: center; gap: 14px; }
+.rank .medal { width: 58px; height: 58px; }
+.rank > div { flex: 1; display: grid; gap: 3px; }
+.rank b { font-size: 20px; line-height: 1.1; }
+.rank span { font-size: 15px; }
+.rank .bar { background: #c3d3ef; }
+.rank .bar i { background: var(--blue); }
+.medal { flex: none; display: block; --rim: #9a5a2c; --face: #d68f55; --star: #fff1e2; }
+.medal .rim { fill: var(--rim); } .medal .face { fill: var(--face); } .medal .star { fill: var(--star); }
+.medal.prata { --rim: #66758f; --face: #b3c0d3; --star: #fff; }
+.medal.ouro { --rim: #b27a00; --face: #ffc928; --star: #fff8dc; }
+.medal.diamante { --rim: #0c7fae; --face: #62d3f2; --star: #fff; }
+.ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.ladder li { display: grid; justify-items: center; padding: 10px 2px; border-radius: 14px; line-height: 1.25; }
+.ladder li[aria-current] { background: var(--sky); }
+.ladder .medal { width: 40px; height: 40px; }
+.ladder small { font-size: 13px; }
+.up { display: flex; align-items: center; gap: 12px; font-size: 19px; }
+.up .medal { width: 48px; height: 48px; }
+
+/* Pix de teste */
+.qrbox { position: relative; justify-self: center; width: min(100%, 270px); }
+.qr { display: block; width: 100%; }
+.qrbox b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 1px 9px; border-radius: 8px; background: var(--sun); box-shadow: 0 0 0 4px #fff; font-size: 15px; font-weight: 800; }
+.field textarea { width: 100%; padding: 12px 14px; border: 2px solid #8fa6d6; border-radius: 14px; background: #f3f7ff; color: inherit; font: 500 14px/1.4 ui-monospace, Consolas, monospace; resize: none; word-break: break-all; }
+.rows .plain { margin-left: auto; min-height: 44px; }
+a.link { display: grid; place-items: center; }
+@media (max-width: 370px) { .top .wrap { gap: 8px; padding-inline: 10px; } .brand { font-size: 21px; } .money small { font-size: 11px; white-space: nowrap; } .money b { font-size: 16px; } .add { padding: 0 11px; font-size: 15px; } }

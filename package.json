@@ -6,13 +6,22 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "start": "node server/index.ts",
+    "demo": "tsc --noEmit && vite build --mode demo",
     "test": "vitest run",
     "simular": "node scripts/simular.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "uqr": "^0.1.3"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
