@@ -86,3 +86,17 @@ h1 + .stat b { font-size: 26px; }
 .cover { position: absolute; inset: 0; display: grid; align-content: center; gap: 14px; padding: 32px; text-align: center; background: rgb(8 31 84 / .85); }
 .cover[hidden] { display: none; }
 @media (max-width: 480px) { body.corrida.play main { padding: 0; } body.corrida.play .track { height: 100dvh; border-radius: 0; box-shadow: none; } }
+.land { animation: land .2s ease-out; }
+@keyframes land { 0% { transform: scale(1.18); filter: brightness(1.35); } 60% { transform: scale(.94); } 100% { transform: none; } }
+.slot .piece { animation: arrive .22s ease-out; }
+@keyframes arrive { from { transform: scale(.4); opacity: 0; } }
+.drag .piece { animation: lift .12s ease-out; filter: drop-shadow(0 10px 6px rgb(4 16 48 / .45)); }
+@keyframes lift { from { transform: scale(.6); } }
+.plain, .ghost, .entries button, .games button { transition: transform .08s; }
+.plain:active, .ghost:active, .entries button:active, .games button:active { transform: scale(.96); }
+.note { position: absolute; inset: 24% 0 auto; text-align: center; pointer-events: none; font-size: 44px; font-weight: 800; line-height: 1; color: var(--sun); text-shadow: 0 4px 0 #081f54, 0 0 12px #081f54; opacity: 0; }
+.note.go { animation: gain 1s ease-out both; transform: none; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; }
+.confetti i { position: absolute; top: -24px; width: 13px; height: 18px; border-radius: 3px; background: var(--c, var(--c1)); animation: fall 2.4s ease-in both; }
+@keyframes fall { to { transform: translate(var(--x), 105vh) rotate(var(--r)); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .land, .slot .piece, .drag .piece { animation: none; } .note.go { animation-name: still; } }

@@ -6,9 +6,9 @@ const VIEW = 95;
 
 export interface Spark { x: number; y: number; z: number; vx: number; vy: number; life: number; color: string }
 
-export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: Run, ahead: number, time: number, sparks: Spark[] = []) {
+export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: Run, ahead: number, time: number, sparks: Spark[] = [], rush = 0) {
   const z0 = run.z + ahead;
-  const hor = H * 0.3, f = Math.min(W * 1.05, H * 0.78), camH = 3.7, camZ = z0 - 5.2;
+  const hor = H * 0.3, f = Math.min(W * 1.05, H * 0.78) * (1 - rush * 0.13), camH = 3.7, camZ = z0 - 5.2;
   const at = (x: number, y: number, z: number) => {
     const k = f / Math.max(0.6, z - camZ);
     return { x: W / 2 + (x - (run.x - 1) * LANE * 0.45) * k, y: hor + (camH - y) * k, k };
@@ -84,6 +84,16 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: R
     oval(p.color, q.x, q.y, q.k * 0.08, q.k * 0.08);
   }
   ctx.globalAlpha = 1;
+  if (rush > 0.1 && !run.dead) { // riscos de vento, mais fortes com a velocidade
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const q = (time * (1.1 + (i % 4) * 0.2) + i * 0.37) % 1, a = i * 2.4, r = Math.max(W, H) * (0.42 + q * 0.4);
+      ctx.globalAlpha = rush * 0.45 * (1 - q); ctx.lineWidth = 1 + q * 2.5;
+      ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r, H * 0.42 + Math.sin(a) * r);
+      ctx.lineTo(W / 2 + Math.cos(a) * r * 1.13, H * 0.42 + Math.sin(a) * r * 1.13); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
 
   function coin(x: number, y: number, z: number, k: number) {
     const p = at(x, y, z), r = p.k * 0.34, w = Math.max(0.25, Math.abs(Math.cos(time * 4 + k * 0.5)));

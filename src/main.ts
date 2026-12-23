@@ -4,7 +4,7 @@ import { GAMES, type GameInfo, type Session } from './catalog';
 import { draw } from './corrida/art';
 import { newRun } from './corrida/engine';
 import { mountCorrida } from './corrida/ui';
-import { sfx, soundOn, toggleSound, unlockSound } from './sound';
+import { bindSoundButtons, sfx, soundButtons, startMusic, stopMusic, unlockSound } from './sound';
 import { DEPOSIT_LIMIT, ENTRIES, brl, prizeFor, settle } from './wallet';
 
 interface State {
@@ -52,11 +52,13 @@ function load() {
 
 function render(saved?: unknown) {
   session?.stop();
+  stopMusic();
   session = null;
   document.body.className = `${s.game} ${s.phase}`;
   if (s.phase === 'home') home();
   else if (s.phase === 'result') result();
   else {
+    startMusic(s.game);
     session = MOUNT[s.game]($app, {
       seed: s.seed, goal: goal().points, saved,
       say: (text) => { $live.textContent = text; },
@@ -82,19 +84,19 @@ function home() {
       <button class="big" id="go" ${poor ? 'disabled' : ''}>${poor ? 'Saldo insuficiente' : `Jogar por ${goal().points} ${info().unit}`}</button>
       <div class="two"><button class="plain" id="practice">Treinar grátis</button>
       <button class="plain" id="deposit">Depositar ${brl(DEPOSIT_LIMIT)}</button></div>
-      <button class="plain" id="sound" aria-pressed="${soundOn()}">Som ${soundOn() ? 'ligado' : 'desligado'}</button>
+      ${soundButtons()}
       <p class="small">Se não bater a meta, perde a entrada. Protótipo com créditos fictícios: nenhum valor é cobrado ou pago. O treino tem a mesma dificuldade.</p>
     </section>`;
   const pick = (name: string, fn: (v: string) => void) => document.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((b) =>
     b.addEventListener('click', () => {
-      fn(b.dataset[name]!); save(); render();
+      fn(b.dataset[name]!); unlockSound(); sfx.tap(); save(); render();
       document.querySelector<HTMLElement>(`[data-${name}="${b.dataset[name]}"]`)?.focus({ preventScroll: true });
     }));
   pick('game', (v) => { s.game = v as GameInfo['id']; });
   pick('e', (v) => { s.entry = Number(v); });
   pick('g', (v) => { s.goal = Number(v); });
-  on('deposit', () => { s.balance += DEPOSIT_LIMIT; save(); render(); });
-  on('sound', () => { toggleSound(); unlockSound(); render(); document.getElementById('sound')?.focus({ preventScroll: true }); });
+  on('deposit', () => { s.balance += DEPOSIT_LIMIT; unlockSound(); sfx.tap(); save(); render(); });
+  bindSoundButtons();
   on('go', () => begin(true));
   on('practice', () => begin(false));
   const c = document.getElementById('cover-art') as HTMLCanvasElement;
@@ -119,9 +121,20 @@ function onEnd(score: number) {
   s.payout = s.paid ? settle(s.entry, goal(), score) : 0;
   s.balance += s.payout;
   s.phase = 'result';
-  if (score >= goal().points) sfx.win();
   save();
   render();
+  // Só a meta batida é comemorada; a derrota tem um som neutro.
+  if (score >= goal().points) { sfx.win(); confetti(); } else sfx.end();
+}
+
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.innerHTML = Array.from({ length: 46 }, (_, i) =>
+    `<i class="t${(i % 6) + 1}" style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--x:${Math.round(Math.random() * 120 - 60)}px"></i>`).join('');
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3200);
 }
 
 function result() {

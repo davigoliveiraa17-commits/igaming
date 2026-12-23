@@ -1,5 +1,5 @@
 import type { Mount } from '../catalog';
-import { sfx } from '../sound';
+import { bindSoundButtons, sfx, soundButtons } from '../sound';
 import { MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Move, type Shape } from './engine';
 
 const pieceHtml = (shape: Shape, px: number) => {
@@ -17,6 +17,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   let cellPx = 40;
   let tick = 0;
   let over = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const now = () => Math.min(MATCH_MS, Math.floor(elapsed + performance.now() - since));
   const measure = () => { cellPx = document.querySelector('.cell')!.getBoundingClientRect().width + 3; };
 
@@ -27,7 +28,8 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
     <div class="bar"><i id="bar"></i></div>
     <div class="board" id="board" role="group" aria-label="Tabuleiro 8 por 8">${game.board.map((_, i) =>
       `<button class="cell" data-i="${i}" aria-label="Linha ${Math.floor(i / SIZE) + 1}, coluna ${(i % SIZE) + 1}"></button>`).join('')}</div>
-    <div class="tray" id="tray">${[0, 1, 2].map((n) => `<button class="slot" data-n="${n}"></button>`).join('')}</div>`;
+    <div class="tray" id="tray">${[0, 1, 2].map((n) => `<button class="slot" data-n="${n}"></button>`).join('')}</div>${soundButtons()}`;
+  bindSoundButtons();
   measure();
   addEventListener('resize', measure);
   document.querySelectorAll<HTMLElement>('.cell').forEach((c) => c.addEventListener('click', () => {
@@ -52,7 +54,8 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
     document.querySelectorAll<HTMLButtonElement>('.slot').forEach((b, n) => {
       const shape = g.hand[n];
       const fits = !!shape && g.board.some((_, i) => canPlace(g.board, shape, Math.floor(i / SIZE), i % SIZE));
-      b.innerHTML = shape ? pieceHtml(shape, 19) : '';
+      const id = shape ? `${g.round}` : '-'; // só redesenha a peça quando ela muda
+      if (b.dataset.id !== id) { b.dataset.id = id; b.innerHTML = shape ? pieceHtml(shape, 19) : ''; }
       b.disabled = !shape;
       b.className = `slot${shape && !fits ? ' off' : ''}`;
       b.setAttribute('aria-pressed', String(selected === n));
@@ -71,15 +74,22 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   }
 
   function place(slot: number, row: number, col: number): boolean {
-    const color = game.hand[slot]?.color;
+    const shape = game.hand[slot], color = shape?.color;
     const done = play(game, { slot, row, col, t: now() });
     if (!done) return false;
     const lines = done.cleared.length > 0;
+    // Os pontos de linha são 10 × linhas²; o resto vem das casas e do combo.
+    const lineCount = lines ? Math.round(Math.sqrt((done.gained - shape!.cells.length - Math.max(0, 5 * (done.game.streak - 1))) / 10)) : 0;
     const before = game.board;
     game = done.game;
     selected = null;
     paint();
-    if (lines) { sfx.clear(game.streak); navigator.vibrate?.(25); } else sfx.drop();
+    if (lines) { sfx.clear(lineCount, game.streak); navigator.vibrate?.(25); } else { sfx.drop(shape!.cells.length); navigator.vibrate?.(8); }
+    for (const [r, c] of shape!.cells) {
+      const el = document.querySelectorAll('.cell')[(row + r) * SIZE + col + c];
+      if (el.classList.contains('tile')) { el.classList.add('land'); el.addEventListener('animationend', () => el.classList.remove('land'), { once: true }); }
+    }
+    if (lineCount > 1 || game.streak > 2) document.getElementById('board')!.animate?.(calm ? [] : [0, -5, 5, -3, 3, 0].map((x) => ({ translate: `${x}px 0` })), 260);
     // As casas limpas somem em sequência, partindo de onde a peça caiu.
     for (const i of done.cleared) {
       const cell = document.querySelectorAll<HTMLElement>('.cell')[i], fx = document.createElement('i');
@@ -92,7 +102,8 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
     const note = document.createElement('div');
     note.className = `gain${lines ? ' loud' : ''}`;
     note.textContent = `+${done.gained}`;
-    if (game.streak > 1) note.append(Object.assign(document.createElement('small'), { textContent: `Combo ${game.streak}` }));
+    const praise = [lineCount > 1 ? ['', '', 'Dupla!', 'Tripla!'][lineCount] ?? 'Incrível!' : '', game.streak > 1 ? `Combo ${game.streak}` : ''].filter(Boolean).join(' ');
+    if (praise) note.append(Object.assign(document.createElement('small'), { textContent: praise }));
     note.style.left = `${Math.min(80, Math.max(20, ((col + 1) / SIZE) * 100))}%`;
     note.style.top = `${Math.min(85, Math.max(12, ((row + 1) / SIZE) * 100))}%`;
     note.addEventListener('animationend', () => note.remove());
@@ -117,6 +128,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
       if (suppress) { suppress = false; return; }
       if (!game.hand[n]) return;
       selected = selected === n ? null : n;
+      if (selected === null) sfx.back(); else sfx.pick();
       paint();
     });
     slot.addEventListener('pointerdown', (down) => {
@@ -133,6 +145,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
           if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
           ghost = document.createElement('div');
           ghost.className = 'drag';
+          sfx.pick();
           ghost.innerHTML = pieceHtml(shape, cellPx - 3);
           (ghost.firstElementChild as HTMLElement).style.gap = '3px';
           document.body.append(ghost);
@@ -142,7 +155,10 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
         ghost.style.transform = `translate(${x}px,${y}px)`;
         const first = document.querySelector('.cell')!.getBoundingClientRect();
         const row = Math.round((y - first.top) / cellPx), col = Math.round((x - first.left) / cellPx);
+        const was = String(target);
         target = canPlace(game.board, shape, row, col) ? [row, col] : null;
+        if (String(target) === was) return;
+        if (target) sfx.hover();
         aim(shape, target);
       };
       const stop = (e: PointerEvent) => {
@@ -154,7 +170,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
         suppress = true;
         setTimeout(() => { suppress = false; }, 0);
         if (over) return;
-        if (e.type !== 'pointerup' || !target || !place(n, ...target)) paint();
+        if (e.type !== 'pointerup' || !target || !place(n, ...target)) { sfx.back(); paint(); }
       };
       slot.addEventListener('pointermove', move);
       slot.addEventListener('pointerup', stop);

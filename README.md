@@ -19,6 +19,7 @@ npm run build   # gera dist/index.html
 - `src/corrida/` e `src/blocos/`: um jogo por pasta. `engine.ts` tem as regras, sem tela, e pode rodar no servidor para refazer e conferir uma partida; `ui.ts` tem a tela.
 - `src/catalog.ts`: lista de jogos e metas.
 - `src/wallet.ts`: entradas e prêmios, em centavos.
+- `src/sound.ts`: música e efeitos originais, gerados pelo navegador, sem arquivos de áudio.
 - `src/main.ts` e `src/style.css`: início, resultado e saldo.
 
 ## Regras do projeto
@@ -28,6 +29,7 @@ npm run build   # gera dist/index.html
 - As peças e a pista são sorteadas por um código criado antes da partida. O jogo não muda conforme a pessoa, o saldo ou o valor da entrada.
 - As regras são iguais em todas as contas: não existe conta com jogo mais fácil.
 - Nome, personagens, arte e sons próprios: nada copiado de jogos existentes.
+- Só a meta batida é comemorada. Derrota não parece vitória, não há "quase ganhou" e nada pressiona a pessoa a jogar de novo.
 - A meta e o prêmio aparecem antes da partida.
 
 ## O que ainda não existe
