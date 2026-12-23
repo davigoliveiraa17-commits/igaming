@@ -1,9 +1,10 @@
 // Estima quantas partidas batem cada meta, com jogadores simulados. Uso: npm run simular
 // É só um ponto de partida: as metas precisam ser revistas com partidas de pessoas reais.
 import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/blocos/engine.ts';
+import { MAX_TICKS as RIVER_TICKS, newRiver, step as flow } from '../src/boto/engine.ts';
 import { MAX_TICKS, newRun, step } from '../src/corrida/engine.ts';
 import { MAX_TICKS as ICE_TICKS, newSlide, step as slide } from '../src/pinguim/engine.ts';
-import { bot, fallBot, fallGame, slideBot } from './bot.ts';
+import { bot, bubbleBot, fallBot, fallGame, slideBot } from './bot.ts';
 
 const MATCHES = 400;
 const TARGETS = [100, 150, 200, 250, 300, 350, 400, 500, 600];
@@ -85,4 +86,14 @@ for (const [name, turn, wait, miss] of [['iniciante', 35, 24, 0.12], ['médio', 
     return fallGame(`simulacao-${n}`, fallBot(turn, wait, careful), 7200).passed;
   });
   console.log(name.padEnd(13), [30, 50, 70, 90, 110, 130, 150].map((x) => `${x}: ${Math.round((100 * floors.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
+}
+
+console.log('Sopra, Boto (bolhas)');
+for (const [name, seconds, shaky] of [['iniciante', 2.6, 0.13], ['médio', 1.7, 0.07], ['bom', 1.1, 0.035], ['muito bom', 0.7, 0.015]] as const) {
+  const popped = Array.from({ length: 100 }, (_, n) => {
+    const r = newRiver(`simulacao-${n}`), play = bubbleBot(seconds * 60, shaky);
+    while (!r.dead && r.tick < RIVER_TICKS) flow(r, play(r));
+    return r.count;
+  });
+  console.log(name.padEnd(13), [60, 120, 200, 300, 400].map((x) => `${x}: ${popped.filter((c) => c >= x).length}%`).join('  '));
 }

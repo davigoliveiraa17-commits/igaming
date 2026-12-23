@@ -11,12 +11,18 @@ export interface Match {
 export type Mount = (host: HTMLElement, match: Match) => Session;
 
 export interface GameInfo {
-  id: 'pitanga' | 'corrida' | 'pinguim' | 'blocos'; name: string; type: 'Queda' | 'Corrida' | 'Blocos';
+  id: 'boto' | 'pitanga' | 'corrida' | 'pinguim' | 'blocos'; name: string; type: 'Bolhas' | 'Queda' | 'Corrida' | 'Blocos';
   unit: string; yours: string; short: string; how: string; goals: Goal[];
 }
 
 /** Metas iguais para todo mundo, calibradas com `npm run simular`. */
 export const GAMES: GameInfo[] = [
+  {
+    id: 'boto', name: 'Sopra, Boto', type: 'Bolhas', unit: 'bolhas', yours: 'Suas bolhas',
+    short: 'Mire, sopre e junte três bolhas iguais.',
+    how: 'Arraste o dedo para mirar e solte para soprar. Três ou mais bolhas iguais estouram, e as que ficam soltas também contam. Toque no boto para trocar de bolha. A cada quatro sopros sem estourar, desce uma fileira. Não deixe chegar à linha.',
+    goals: [{ points: 120, percent: 120 }, { points: 200, percent: 150 }, { points: 300, percent: 200 }],
+  },
   {
     id: 'pitanga', name: 'Cai, Pitanga', type: 'Queda', unit: 'andares', yours: 'Seus andares',
     short: 'Gire a torre de frutas e caia pelos vãos.',

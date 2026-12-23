@@ -1,6 +1,6 @@
 # iGaming: jogos de habilidade
 
-Plataforma web de jogos de habilidade para celular. Jogos: **Cai, Pitanga** (torre que gira), **Deslize Polar** (pinguim no gelo), **Corre, Capivara** (corrida de três faixas) e **Ladrilho** (blocos).
+Plataforma web de jogos de habilidade para celular. Jogos: **Sopra, Boto** (atirar bolhas), **Cai, Pitanga** (torre que gira), **Deslize Polar** (pinguim no gelo), **Corre, Capivara** (corrida de três faixas) e **Ladrilho** (blocos).
 
 ## Rodar no VS Code
 
@@ -16,10 +16,10 @@ npm run build   # gera dist/index.html
 
 ## Como está organizado
 
-- `src/pitanga/`, `src/pinguim/`, `src/corrida/` e `src/blocos/`: um jogo por pasta. `engine.ts` tem as regras, sem tela, e pode rodar no servidor para refazer e conferir uma partida; `ui.ts` tem a tela.
+- `src/boto/`, `src/pitanga/`, `src/pinguim/`, `src/corrida/` e `src/blocos/`: um jogo por pasta. `engine.ts` tem as regras, sem tela, e pode rodar no servidor para refazer e conferir uma partida; `ui.ts` tem a tela.
 - `src/catalog.ts`: lista de jogos e metas.
 - `src/wallet.ts`: entradas e prêmios, em centavos.
-- `src/arcade.ts`: tela comum aos jogos de corrida e queda (pausa, placar, efeitos).
+- `src/arcade.ts`: tela comum aos jogos de corrida, queda e bolhas (pausa, placar, efeitos).
 - `src/ledger.ts`: extrato; o saldo é sempre a soma dos lançamentos.
 - `src/sound.ts`: música e efeitos originais, gerados pelo navegador, sem arquivos de áudio.
 - `src/main.ts` e `src/style.css`: páginas da plataforma (Início, Jogos, Depósito, Saque, Extrato).

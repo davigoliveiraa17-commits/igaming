@@ -1,6 +1,6 @@
 // Música e efeitos originais, gerados na hora pelo navegador. Nenhum arquivo de áudio.
 type Channel = 'music' | 'fx';
-export type Song = 'corrida' | 'blocos' | 'pinguim' | 'pitanga';
+export type Song = 'corrida' | 'blocos' | 'pinguim' | 'pitanga' | 'boto';
 const KEY = { music: 'fliperama.musica', fx: 'fliperama.som' };
 const LABEL = { music: 'Música', fx: 'Efeitos' };
 const on = { music: true, fx: true };
@@ -74,6 +74,15 @@ export const sfx = {
   // pitanga
   bounce: () => { fx(300, 0, 0.12, 'sine', 0.22, 520); fx(150, 0, 0.07, 'triangle', 0.14, 90); },
   smash: () => { fx(120, 0, 0.25, 'sine', 0.32, 45); air(0, 0.22, 0.32, 1400, 300); [660, 990].forEach((f, i) => fx(f, 0.03 + i * 0.05, 0.2, 'triangle', 0.11)); },
+  // boto
+  blow: () => { fx(260, 0, 0.13, 'sine', 0.2, 760); air(0, 0.14, 0.12, 900, 2600); },
+  stick: () => { fx(340, 0, 0.09, 'sine', 0.2, 170); fx(1100, 0, 0.03, 'sine', 0.05); },
+  pops: (count: number, streak: number) => {
+    const root = 523 * semi(Math.min(streak - 1, 6) * 2);
+    for (let i = 0; i < Math.min(count, 9); i++) { const f = root * semi(SCALE[i]); fx(f, i * 0.045, 0.1, 'sine', 0.17, f * 1.5); air(i * 0.045, 0.02, 0.07, 3600); }
+  },
+  tumble: (count: number) => { for (let i = 0; i < Math.min(count, 8); i++) fx(880 * semi(-SCALE[i]), 0.16 + i * 0.05, 0.12, 'triangle', 0.1, 440 * semi(-SCALE[i])); },
+  descend: () => { fx(150, 0.05, 0.25, 'sine', 0.24, 85); air(0.05, 0.25, 0.1, 500, 200); },
   // blocos
   pick: () => { fx(420, 0, 0.07, 'sine', 0.16, 640); air(0, 0.02, 0.08, 3200); },
   hover: () => fx(900, 0, 0.025, 'sine', 0.05),
@@ -122,6 +131,15 @@ const SONGS = {
       . . 24 . . 19 . 16 . . 19 . 14 . . .   . . 21 . . 16 . 12 . . 16 . . . . .
       . . 17 . 16 . 17 . 21 . . 17 . . 14 .   . . 19 . . 17 . 14 . . 11 . . . . .`),
   },
+  boto: {
+    bpm: 118, root: 247,
+    bass: [0, 0, 7, 7, 5, 5, 7, 0],
+    chords: [[0, 4, 7], [0, 4, 7], [2, 5, 11], [2, 5, 11], [5, 9, 12], [5, 9, 12], [2, 7, 11], [0, 4, 7]],
+    lead: parse(`7 . . 7 . 9 . 7 . . 4 . . . 0 .   4 . . 4 . 5 . 4 . . 0 . . . . .
+      5 . . 5 . 7 . 5 . . 2 . . . -1 .   2 . . 5 . . 7 . 11 . . 7 . . . .
+      9 . . 9 . 12 . 9 . . 5 . . . 9 .   12 . . 9 . 7 . 5 . . 9 . . . . .
+      11 . . 7 . 9 . 11 . . 14 . . 11 . .   12 . . 7 . . 4 . 0 . . . . . . .`),
+  },
   blocos: {
     bpm: 88, root: 196,
     bass: [0, 9, 5, 7, 0, 4, 5, 7],
@@ -158,6 +176,12 @@ function playStep(name: Song, i: number, t: number, len: number) {
     if (k % 8 === 0 || k % 8 === 6) m((s.root / 4) * semi(s.bass[bar] + (k % 8 === 6 ? 7 : 0)), len * 4, 'triangle', 0.19);
     if ([2, 5, 8, 11, 14].includes(k)) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.5, 'sine', 0.04);
     if (lead !== null) { m(s.root * semi(lead), len * 3.2, 'sine', 0.09); m(s.root * 4 * semi(lead), len * 0.8, 'sine', 0.02); }
+  } else if (name === 'boto') { // roda de carimbó, com tambor grave, maracas e flauta
+    if (k === 0 || k === 6 || k === 8 || k === 14) m(k % 8 === 0 ? 120 : 165, 0.15, 'sine', k % 8 === 0 ? 0.23 : 0.13, k % 8 === 0 ? 55 : 95);
+    noise('music', t, 0.03, k % 4 === 0 ? 0.045 : 0.022, 6500, 6500, 'highpass');
+    if (k === 0 || k === 6 || k === 10) m((s.root / 4) * semi(s.bass[bar]), len * 3, 'triangle', 0.18);
+    if (k === 4 || k === 7 || k === 12 || k === 15) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.2, 'triangle', 0.03);
+    if (lead !== null) { m(s.root * 2 * semi(lead), len * 2.8, 'sine', 0.07); m(s.root * 4 * semi(lead), len * 1.6, 'sine', 0.012); }
   } else {
     if (k === 0) m((s.root / 2) * semi(s.bass[bar] > 6 ? s.bass[bar] - 12 : s.bass[bar]), len * 14, 'sine', 0.15);
     if (k % 2 === 0) m(s.root * semi(s.chords[bar][[0, 1, 2, 1][(k / 2) % 4]]), len * 5, 'sine', 0.05);

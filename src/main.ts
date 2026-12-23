@@ -1,5 +1,8 @@
 import './style.css';
 import { mountBlocos } from './blocos/ui';
+import { drawRiver, posed } from './boto/art';
+import { newRiver } from './boto/engine';
+import { mountBoto } from './boto/ui';
 import { GAMES, type GameInfo, type Session } from './catalog';
 import { draw } from './corrida/art';
 import { newRun } from './corrida/engine';
@@ -31,11 +34,11 @@ declare global {
 }
 
 const KEY = 'fliperama.v3', OLD_KEY = 'ladrilho.v2';
-const MOUNT = { blocos: mountBlocos, corrida: mountCorrida, pinguim: mountPinguim, pitanga: mountPitanga };
+const MOUNT = { blocos: mountBlocos, corrida: mountCorrida, pinguim: mountPinguim, pitanga: mountPitanga, boto: mountBoto };
 const $app = document.getElementById('app')!;
 const $live = document.getElementById('live')!;
 const opening = (amount: number): Entry[] => [{ at: Date.now(), kind: 'inicial', amount }];
-const s: State = { phase: 'menu', game: 'pitanga', paid: true, entry: 100, goal: 0, ledger: opening(START), seed: '', score: 0, payout: 0 };
+const s: State = { phase: 'menu', game: 'boto', paid: true, entry: 100, goal: 0, ledger: opening(START), seed: '', score: 0, payout: 0 };
 let session: Session | null = null;
 let filter: 'tudo' | 'partidas' | 'deposito' | 'saque' = 'tudo';
 let genre = 'Todos';
@@ -136,6 +139,7 @@ function paintCovers() {
     ctx.scale(d, d);
     if (c.dataset.art === 'corrida') draw(ctx, r.width, r.height, { ...newRun('CAPA'), z: 26 }, 0, 0);
     else if (c.dataset.art === 'pitanga') drawTower(ctx, r.width, r.height, { ...newFall('CAPA'), next: 7, depth: 19.6, rot: 420, v: -3 }, 0, { cam: 19.6 });
+    else if (c.dataset.art === 'boto') drawRiver(ctx, r.width, r.height, posed(newRiver('CAPA')), 1, { cover: true });
     else drawSlide(ctx, r.width, r.height, { ...newSlide('CAPA'), z: 34, x: -0.6, vx: -4 }, 0.6);
   });
 }
