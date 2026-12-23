@@ -1,10 +1,10 @@
 // Desenho da torre de frutas em canvas 2D. Só lê o estado.
 import type { Spark } from '../arcade';
-import { FLOOR_GAP, SEGS, SMASH, floorAt, frontSeg, type Fall } from './engine';
+import { DIVE, FLOOR_GAP, FULL, SEGS, SMASH, floorAt, frontSeg, type Fall } from './engine';
 
 export interface Splash { floor: number; angle: number; size: number }
 export interface Gone { floor: number; rot: number; at: number }
-interface Look { cam?: number; sparks?: Spark[]; splashes?: Splash[]; gone?: Gone[]; squash?: number }
+interface Look { cam?: number; sparks?: Spark[]; splashes?: Splash[]; gone?: Gone[]; squash?: number; calm?: boolean; bar?: boolean }
 
 // miolo, miolo claro, casca, casca escura
 const FRUITS = [
@@ -16,7 +16,7 @@ const FRUITS = [
 const STEP = (Math.PI * 2) / SEGS;
 
 export function drawTower(ctx: CanvasRenderingContext2D, W: number, H: number, f: Fall, time: number, look: Look = {}) {
-  const { cam = f.depth, sparks = [], splashes = [], gone = [], squash = 0 } = look;
+  const { cam = f.depth, sparks = [], splashes = [], gone = [], squash = 0, calm = false, bar = false } = look;
   const cx = W / 2, R = Math.min(W * 0.41, H * 0.27), unit = R / 2.6, r = R * 0.24, thick = unit * 0.5;
   const yOf = (depth: number) => H * 0.4 + (depth - cam) * unit * 1.18;
   const tiltAt = (y: number) => 0.2 + 0.2 * Math.max(0, Math.min(1.3, y / H)); // mais de cima quanto mais embaixo
@@ -64,7 +64,15 @@ export function drawTower(ctx: CanvasRenderingContext2D, W: number, H: number, f
     oval(p.color, cx + p.x * unit * 0.55, yOf(-p.y), unit * 0.13, unit * 0.13);
   }
   ctx.globalAlpha = 1;
+  if (f.dive && !calm) { // riscos de velocidade nos dois lados
+    ctx.fillStyle = 'rgb(255 244 190 / .5)';
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 0.618) % 1) * W, long = H * (0.1 + (i % 4) * 0.05);
+      if (Math.abs(x - cx) > R * 0.35) ctx.fillRect(x, H - ((time * H * (2 + (i % 3) * 0.5) + i * H * 0.23) % (H + long)), 3, long);
+    }
+  }
   fruit();
+  if (bar) meter();
 
   function trunk(y0: number, y1: number, round: boolean) {
     if (y1 < y0) return;
@@ -125,9 +133,24 @@ export function drawTower(ctx: CanvasRenderingContext2D, W: number, H: number, f
     oval('#2a0c1c', cx, y + R * 0.72 * tiltAt(y), w, w * 0.42);
     ctx.globalAlpha = 1;
   }
+  /** Barra do mergulho: enche andar por andar e esvazia enquanto ele dura. */
+  function meter() {
+    const w = Math.min(W * 0.62, 300), h = 16, x = cx - w / 2, y = 112, part = f.dive ? f.dive / DIVE : f.energy / FULL;
+    const pill = (color: string, px: number, py: number, pw: number, ph: number) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(px, py, pw, ph, ph / 2); ctx.fill(); };
+    ctx.font = "800 15px 'Baloo 2', sans-serif"; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b3d3f';
+    const text = f.dive ? (f.dive <= 3 ? `Acaba em ${f.dive}` : 'Mergulho!') : 'Mergulho';
+    ctx.strokeText(text, cx, y - 6); ctx.fillStyle = '#fff'; ctx.fillText(text, cx, y - 6);
+    pill('#0b3d3f', x - 3, y - 1, w + 6, h + 6); pill('rgb(255 255 255 / .25)', x, y + 2, w, h);
+    if (part > 0) pill(f.dive ? (f.dive <= 3 ? '#ff5a47' : '#ffe04f') : '#ffb01f', x, y + 2, Math.max(h, w * part), h);
+  }
   function fruit() {
-    const plane = yOf(f.depth), size = unit * 0.46, hot = f.run >= SMASH;
+    const plane = yOf(f.depth), size = unit * 0.46, hot = f.run >= SMASH || f.dive > 0;
     const y = plane + R * 0.72 * tiltAt(yOf(f.next * FLOOR_GAP)) - size * (1 - squash * 0.35), stretch = Math.max(-0.05, Math.min(0.28, f.v * 0.018));
+    if (f.dive) { // cometa: halo e cauda longa, que encolhem nos três últimos andares
+      const k = f.dive <= 3 ? 0.55 + f.dive * 0.12 : 1;
+      for (let i = 9; i > 0; i--) { ctx.globalAlpha = 0.75 * (1 - i / 10); oval(i % 2 ? '#ffe04f' : '#ff6a1f', cx + Math.sin(time * 24 + i) * size * 0.2, y - i * size * 1.05 * k, size * (1.7 - i * 0.13) * k, size * 1.5 * k); }
+      ctx.globalAlpha = 0.9; oval('#fff3b0', cx, y, size * 1.95 * k, size * 1.95 * k); ctx.globalAlpha = 1; oval('#ffc928', cx, y, size * 1.6 * k, size * 1.6 * k);
+    }
     if (f.run > 0 || hot) for (let i = 5; i > 0; i--) { // rastro da queda
       ctx.globalAlpha = (hot ? 0.5 : 0.24) * (1 - i / 6);
       oval(hot ? (i % 2 ? '#ffb01f' : '#ff6a1f') : '#ff8c8c', cx + (hot ? Math.sin(time * 30 + i * 2) * size * 0.16 : 0), y - i * size * 0.62, size * (1.1 - i * 0.13), size * (1.1 - i * 0.1));

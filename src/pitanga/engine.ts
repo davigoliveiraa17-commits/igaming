@@ -7,6 +7,9 @@ export const SEGS = 12;
 export const FLOOR_GAP = 3; // metros entre andares
 export const TURN = 120; // giro máximo por passo, em décimos de grau
 export const SMASH = 3; // andares seguidos que carregam a quebra
+export const FULL = 24; // energia que solta o mergulho
+export const DIVE = 10; // andares atravessados no mergulho, sem perigo
+const DIVE_SPEED = 22;
 
 export type Seg = 'gap' | 'solid' | 'thorn';
 export interface Floor { segs: Seg[]; start: number; width: number }
@@ -15,6 +18,7 @@ export interface Turn { tick: number; aim: number }
 export interface Fall {
   seed: string; tick: number; aim: number; rot: number; depth: number; v: number; next: number;
   run: number; passed: number; bounces: number; smashed: number; dead: boolean; turns: Turn[];
+  energy: number; dive: number; dives: number; // energia, andares que faltam no mergulho e mergulhos feitos
 }
 
 const towers = new Map<string, Floor[]>();
@@ -44,7 +48,7 @@ export function floorAt(seed: string, n: number): Floor {
 export const frontSeg = (rot: number) => Math.floor((((900 - rot) % 3600) + 3600) % 3600 / (3600 / SEGS));
 
 export const newFall = (seed: string): Fall => ({
-  seed, tick: 0, aim: 0, rot: 0, depth: -2, v: 0, next: 0, run: 0, passed: 0, bounces: 0, smashed: 0, dead: false, turns: [],
+  seed, tick: 0, aim: 0, rot: 0, depth: -2, v: 0, next: 0, run: 0, passed: 0, bounces: 0, smashed: 0, dead: false, turns: [], energy: 0, dive: 0, dives: 0,
 });
 
 /** Avança um passo, alterando a queda recebida. */
@@ -53,12 +57,22 @@ export function step(f: Fall, aim?: number): void {
   if (aim !== undefined && aim !== f.aim) { f.aim = aim; f.turns.push({ tick: f.tick, aim }); }
   f.tick++;
   f.rot += Math.max(-TURN, Math.min(TURN, f.aim - f.rot));
-  f.v = Math.min(15, f.v + 25 / TPS);
+  f.v = f.dive ? DIVE_SPEED : Math.min(15, f.v + 25 / TPS);
   f.depth += f.v / TPS;
   const plane = f.next * FLOOR_GAP;
   if (f.v <= 0 || f.depth < plane) return;
+  if (f.dive) { // mergulho: atravessa tudo; ao acabar, ainda quebra o primeiro andar, para ninguém cair direto no espinho
+    f.next++; f.passed++; f.dive--;
+    if (!f.dive) { f.v = 5; f.run = SMASH; }
+    return;
+  }
   const seg = floorAt(f.seed, f.next).segs[frontSeg(f.rot)];
-  if (seg === 'gap') { f.next++; f.passed++; f.run++; return; }
+  if (seg === 'gap') {
+    f.next++; f.passed++; f.run++;
+    f.energy = Math.min(FULL, f.energy + (f.run > 1 ? 2 : 1)); // andares seguidos enchem em dobro
+    if (f.energy === FULL) { f.energy = 0; f.dive = DIVE; f.dives++; f.run = 0; }
+    return;
+  }
   if (f.run >= SMASH) { f.next++; f.passed++; f.smashed++; } // embalada, quebra o andar, com espinho ou não
   else if (seg === 'thorn') { f.dead = true; f.depth = plane; return; }
   f.depth = plane; f.v = -7; f.run = 0; f.bounces++;

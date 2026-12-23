@@ -2,7 +2,7 @@ import { mountArcade } from '../arcade';
 import type { Mount } from '../catalog';
 import { sfx } from '../sound';
 import { drawTower, type Gone, type Splash } from './art';
-import { FLOOR_GAP, MAX_TICKS, SMASH, newFall, replayFall, step, type Turn } from './engine';
+import { DIVE, FLOOR_GAP, MAX_TICKS, SMASH, newFall, replayFall, step, type Turn } from './engine';
 
 const CONFETTI = ['#ffb545', '#d3ec74', '#fff6e2', '#ffe04f'];
 
@@ -15,7 +15,7 @@ export const mountPitanga: Mount = (host, match) => {
   return mountArcade(host, match, {
     song: 'pitanga', label: 'Pitanga descendo uma torre de frutas', unit: 'andares', maxTicks: MAX_TICKS,
     tick: () => f.tick, count: () => f.passed, dead: () => f.dead,
-    pace: () => 1 + Math.min(0.18, f.next / 700),
+    pace: () => 1 + Math.min(0.18, f.next / 700) + (f.dive ? 0.2 : 0),
     phase: () => 1 + Math.floor(f.passed / 28),
     save: () => ({ turns: f.turns, tick: f.tick }),
     // Os andares que valem são os da queda refeita, como um servidor faria.
@@ -30,20 +30,23 @@ export const mountPitanga: Mount = (host, match) => {
       cam = Math.max(cam, view.depth, cam + (f.next * FLOOR_GAP - 1.7 - cam) * (1 - Math.exp(-dt * 7)));
       squash = Math.max(0, squash - dt * 7);
       gone = gone.filter((g) => time - g.at < 0.4);
-      drawTower(ctx, W, H, view, time, { cam, sparks, splashes, gone: calm ? [] : gone, squash: calm ? 0 : squash });
+      drawTower(ctx, W, H, view, time, { cam, sparks, splashes, gone: calm ? [] : gone, squash: calm ? 0 : squash, calm, bar: true });
     },
     advance(kit) {
-      const { next, bounces, smashed, run } = f;
+      const { next, bounces, smashed, run, dive, dives } = f;
       if (held) aim += held * 55;
       prev = { depth: f.depth, rot: f.rot };
       step(f, aim);
       const y = -next * FLOOR_GAP;
       if (f.next > next) {
         gone.push({ floor: next, rot: f.rot, at: clock });
-        kit.burst(f.smashed > smashed ? 26 : 5, CONFETTI[next % 4], 0, y - 0.8, 0);
+        kit.burst(f.smashed > smashed ? 26 : dive ? 14 : 5, CONFETTI[next % 4], 0, y - 0.8, 0);
         kit.picked(f.passed, f.tick);
-        if (f.run === SMASH && run < SMASH) { sfx.power(); kit.show('Embalou!'); }
+        if (dive) sfx.through(DIVE - f.dive);
+        if (f.run === SMASH && !dive && run < SMASH) { sfx.power(); kit.show('Embalou!'); }
       }
+      if (f.dives > dives) { sfx.dive(); navigator.vibrate?.([30, 40, 60]); kit.show('Mergulho!'); match.say('Mergulho: dez andares sem perigo.'); }
+      if (dive > 3 && f.dive === 3) sfx.fading();
       if (f.smashed > smashed) { sfx.smash(); navigator.vibrate?.(40); kit.show('Quebrou!'); }
       if (f.bounces > bounces) {
         squash = 1;
