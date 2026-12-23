@@ -1,4 +1,5 @@
 import type { Mount } from '../catalog';
+import { sfx } from '../sound';
 import { MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Move, type Shape } from './engine';
 
 const pieceHtml = (shape: Shape, px: number) => {
@@ -43,10 +44,10 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   paint();
   loop();
 
-  function paint(cleared: number[] = []) {
+  function paint() {
     const g = game;
     document.querySelectorAll<HTMLElement>('.cell').forEach((c, i) => {
-      c.className = `cell${g.board[i] ? ` tile t${g.board[i]}` : ''}${cleared.includes(i) ? ' pop' : ''}`;
+      c.className = `cell${g.board[i] ? ` tile t${g.board[i]}` : ''}`;
     });
     document.querySelectorAll<HTMLButtonElement>('.slot').forEach((b, n) => {
       const shape = g.hand[n];
@@ -70,11 +71,32 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   }
 
   function place(slot: number, row: number, col: number): boolean {
+    const color = game.hand[slot]?.color;
     const done = play(game, { slot, row, col, t: now() });
     if (!done) return false;
+    const lines = done.cleared.length > 0;
+    const before = game.board;
     game = done.game;
     selected = null;
-    paint(done.cleared);
+    paint();
+    if (lines) { sfx.clear(game.streak); navigator.vibrate?.(25); } else sfx.drop();
+    // As casas limpas somem em sequência, partindo de onde a peça caiu.
+    for (const i of done.cleared) {
+      const cell = document.querySelectorAll<HTMLElement>('.cell')[i], fx = document.createElement('i');
+      const dist = Math.abs(Math.floor(i / SIZE) - row) + Math.abs((i % SIZE) - col);
+      fx.className = `fade tile t${before[i] || color}`;
+      fx.style.animationDelay = `${dist * 22}ms`;
+      fx.addEventListener('animationend', () => fx.remove());
+      cell.append(fx);
+    }
+    const note = document.createElement('div');
+    note.className = `gain${lines ? ' loud' : ''}`;
+    note.textContent = `+${done.gained}`;
+    if (game.streak > 1) note.append(Object.assign(document.createElement('small'), { textContent: `Combo ${game.streak}` }));
+    note.style.left = `${Math.min(80, Math.max(20, ((col + 1) / SIZE) * 100))}%`;
+    note.style.top = `${Math.min(85, Math.max(12, ((row + 1) / SIZE) * 100))}%`;
+    note.addEventListener('animationend', () => note.remove());
+    document.getElementById('board')!.append(note);
     say(`${done.gained} pontos. Total ${done.game.score}.`);
     if (game.score >= goal || !hasMove(game)) finish();
     return true;

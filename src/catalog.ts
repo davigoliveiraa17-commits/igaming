@@ -16,8 +16,8 @@ export interface GameInfo { id: 'blocos' | 'corrida'; name: string; unit: string
 export const GAMES: GameInfo[] = [
   {
     id: 'corrida', name: 'Corre, Capivara', unit: 'moedas',
-    how: 'Deslize para os lados para trocar de faixa, para cima para pular e para baixo para abaixar. Pegue as moedas até a meta sem bater, em até 2 minutos.',
-    goals: [{ points: 60, percent: 120 }, { points: 120, percent: 150 }, { points: 200, percent: 200 }],
+    how: 'Deslize para os lados para trocar de faixa, para cima para pular e para baixo para abaixar. O ímã puxa as moedas das outras faixas. Chegue à meta sem bater, em até 2 minutos.',
+    goals: [{ points: 80, percent: 120 }, { points: 160, percent: 150 }, { points: 260, percent: 200 }],
   },
   {
     id: 'blocos', name: 'Ladrilho', unit: 'pontos',

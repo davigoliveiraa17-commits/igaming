@@ -4,6 +4,7 @@ import { GAMES, type GameInfo, type Session } from './catalog';
 import { draw } from './corrida/art';
 import { newRun } from './corrida/engine';
 import { mountCorrida } from './corrida/ui';
+import { sfx, soundOn, toggleSound, unlockSound } from './sound';
 import { DEPOSIT_LIMIT, ENTRIES, brl, prizeFor, settle } from './wallet';
 
 interface State {
@@ -81,6 +82,7 @@ function home() {
       <button class="big" id="go" ${poor ? 'disabled' : ''}>${poor ? 'Saldo insuficiente' : `Jogar por ${goal().points} ${info().unit}`}</button>
       <div class="two"><button class="plain" id="practice">Treinar grátis</button>
       <button class="plain" id="deposit">Depositar ${brl(DEPOSIT_LIMIT)}</button></div>
+      <button class="plain" id="sound" aria-pressed="${soundOn()}">Som ${soundOn() ? 'ligado' : 'desligado'}</button>
       <p class="small">Se não bater a meta, perde a entrada. Protótipo com créditos fictícios: nenhum valor é cobrado ou pago. O treino tem a mesma dificuldade.</p>
     </section>`;
   const pick = (name: string, fn: (v: string) => void) => document.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((b) =>
@@ -92,6 +94,7 @@ function home() {
   pick('e', (v) => { s.entry = Number(v); });
   pick('g', (v) => { s.goal = Number(v); });
   on('deposit', () => { s.balance += DEPOSIT_LIMIT; save(); render(); });
+  on('sound', () => { toggleSound(); unlockSound(); render(); document.getElementById('sound')?.focus({ preventScroll: true }); });
   on('go', () => begin(true));
   on('practice', () => begin(false));
   const c = document.getElementById('cover-art') as HTMLCanvasElement;
@@ -100,6 +103,7 @@ function home() {
 }
 
 function begin(paid: boolean) {
+  unlockSound();
   if (paid) {
     if (s.balance < s.entry) return;
     s.balance -= s.entry;
@@ -115,6 +119,7 @@ function onEnd(score: number) {
   s.payout = s.paid ? settle(s.entry, goal(), score) : 0;
   s.balance += s.payout;
   s.phase = 'result';
+  if (score >= goal().points) sfx.win();
   save();
   render();
 }

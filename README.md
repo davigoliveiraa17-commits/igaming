@@ -27,6 +27,7 @@ npm run build   # gera dist/index.html
 - O jogador paga a entrada, escolhe a meta e recebe o prêmio se bater em 2 minutos. A casa paga o prêmio.
 - As peças e a pista são sorteadas por um código criado antes da partida. O jogo não muda conforme a pessoa, o saldo ou o valor da entrada.
 - As regras são iguais em todas as contas: não existe conta com jogo mais fácil.
+- Nome, personagens, arte e sons próprios: nada copiado de jogos existentes.
 - A meta e o prêmio aparecem antes da partida.
 
 ## O que ainda não existe

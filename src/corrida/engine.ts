@@ -7,7 +7,8 @@ export const MAX_TICKS = 120 * TPS;
 export const LANES = 3;
 export const FIRST_ROW = 40;
 export const ROW_GAP = 18;
-export const COINS = 3;
+export const COINS = 4;
+export const MAGNET_TICKS = 6 * TPS;
 
 export type Action = 'left' | 'right' | 'up' | 'down';
 export type Obstacle = 'none' | 'low' | 'high' | 'wall'; // pular, abaixar, desviar
@@ -15,7 +16,7 @@ export interface Input { tick: number; action: Action }
 export interface Row { z: number; lanes: Obstacle[]; coinLane: number }
 export interface Run {
   seed: string; tick: number; z: number; lane: number; x: number; y: number; vy: number;
-  slide: number; coins: number; taken: number[]; dead: boolean; inputs: Input[];
+  slide: number; jumpSoon: number; magnet: number; coins: number; taken: number[]; dead: boolean; inputs: Input[];
 }
 
 const cache = new Map<string, Row>();
@@ -36,14 +37,21 @@ export function rowAt(seed: string, n: number): Row {
   }
   return row;
 }
-/** Moedas ficam no trecho antes da fileira, na faixa que não tem quiosque. */
-export const coinZ = (row: Row, k: number) => row.z - 13 + k * 3;
+/** Moedas ficam na faixa sem quiosque. A última mostra o que fazer: no alto do pulo ou rente ao chão. */
+export function coinAt(row: Row, k: number): { z: number; y: number } {
+  if (k < COINS - 1) return { z: row.z - 13 + k * 3, y: 0.75 };
+  const kind = row.lanes[row.coinLane];
+  return kind === 'low' ? { z: row.z, y: 1.9 } : kind === 'high' ? { z: row.z, y: 0.45 } : { z: row.z - 4, y: 0.75 };
+}
+/** De 12 em 12 fileiras aparece um ímã, igual para todo mundo. */
+export const hasMagnet = (n: number) => n % 12 === 5;
+export const magnetZ = (row: Row) => row.z - 8.5;
 
 /** Metros por segundo. Acelera igual para todo mundo, só com o tempo de corrida. */
 export const speed = (tick: number) => Math.min(26, 11 + (tick / TPS) * 0.16);
 
 export const newRun = (seed: string): Run => ({
-  seed, tick: 0, z: 0, lane: 1, x: 1, y: 0, vy: 0, slide: 0, coins: 0, taken: [], dead: false, inputs: [],
+  seed, tick: 0, z: 0, lane: 1, x: 1, y: 0, vy: 0, slide: 0, jumpSoon: 0, magnet: 0, coins: 0, taken: [], dead: false, inputs: [],
 });
 
 /** Avança um passo, alterando a corrida recebida. */
@@ -53,14 +61,19 @@ export function step(run: Run, action?: Action): void {
     run.inputs.push({ tick: run.tick, action });
     if (action === 'left') run.lane = Math.max(0, run.lane - 1);
     if (action === 'right') run.lane = Math.min(LANES - 1, run.lane + 1);
-    if (action === 'up' && run.y === 0) { run.vy = 9.5; run.slide = 0; }
-    if (action === 'down') { run.slide = 36; if (run.y > 0) run.vy = -14; }
+    if (action === 'up') run.jumpSoon = 10; // um toque pouco antes de cair ainda vale
+    if (action === 'down') { run.slide = 36; run.jumpSoon = 0; if (run.y > 0) run.vy = -14; }
   }
+  if (run.jumpSoon > 0) {
+    run.jumpSoon--;
+    if (run.y === 0) { run.vy = 9.5; run.slide = 0; run.jumpSoon = 0; }
+  }
+  if (run.magnet > 0) run.magnet--;
   const from = run.z;
   run.z += speed(run.tick) / TPS;
   run.tick++;
   const dx = run.lane - run.x;
-  run.x = Math.abs(dx) <= 1 / 9 ? run.lane : run.x + Math.sign(dx) / 9;
+  run.x = Math.abs(dx) <= 1 / 7 ? run.lane : run.x + Math.sign(dx) / 7;
   if (run.vy !== 0 || run.y > 0) {
     run.y += run.vy / TPS;
     run.vy -= 30 / TPS;
@@ -76,9 +89,12 @@ export function step(run: Run, action?: Action): void {
         if (kind === 'wall' || (kind === 'low' && run.y < 0.7) || (kind === 'high' && (run.slide === 0 || run.y > 0))) run.dead = true;
       });
     }
+    const item = magnetZ(row);
+    if (hasMagnet(n) && from < item && run.z >= item && Math.abs(run.x - row.coinLane) < 0.5) run.magnet = MAGNET_TICKS;
     for (let k = 0; k < COINS; k++) {
-      const z = coinZ(row, k);
-      if (from < z && run.z >= z && Math.abs(run.x - row.coinLane) < 0.5 && run.y < 1.6) {
+      const { z, y } = coinAt(row, k);
+      const reach = Math.abs(run.x - row.coinLane) < 0.5 && Math.abs(run.y + 0.75 - y) < 0.9;
+      if (from < z && run.z >= z && (reach || run.magnet > 0)) {
         run.coins++;
         run.taken.push(n * COINS + k);
       }

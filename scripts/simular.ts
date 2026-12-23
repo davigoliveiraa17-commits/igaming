@@ -60,5 +60,5 @@ for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01
     }
     return r.coins;
   });
-  console.log(name.padEnd(13), [60, 120, 200, 300].map((x) => `${x}: ${Math.round((100 * coins.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
+  console.log(name.padEnd(13), [80, 160, 260, 400].map((x) => `${x}: ${Math.round((100 * coins.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
 }

@@ -1,10 +1,12 @@
 // Desenho da corrida em canvas 2D com perspectiva. Só lê o estado, nunca muda as regras.
-import { COINS, FIRST_ROW, ROW_GAP, coinZ, rowAt, type Run } from './engine';
+import { COINS, FIRST_ROW, ROW_GAP, coinAt, hasMagnet, magnetZ, rowAt, type Run } from './engine';
 
 const LANE = 2.1; // largura da faixa em metros
 const VIEW = 95;
 
-export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: Run, ahead: number, time: number) {
+export interface Spark { x: number; y: number; z: number; vx: number; vy: number; life: number; color: string }
+
+export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: Run, ahead: number, time: number, sparks: Spark[] = []) {
   const z0 = run.z + ahead;
   const hor = H * 0.3, f = Math.min(W * 1.05, H * 0.78), camH = 3.7, camZ = z0 - 5.2;
   const at = (x: number, y: number, z: number) => {
@@ -68,18 +70,34 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: R
       if (kind !== 'none') items.push({ z: row.z, paint: () => obstacle(kind, (lane - 1) * LANE, row.z) });
     });
     for (let k = 0; k < COINS; k++) {
-      const z = coinZ(row, k);
-      if (z > camZ + 1 && z < camZ + VIEW && !taken.has(n * COINS + k)) items.push({ z, paint: () => coin((row.coinLane - 1) * LANE, z, k) });
+      const { z, y } = coinAt(row, k);
+      if (z > camZ + 1 && z < camZ + VIEW && !taken.has(n * COINS + k)) items.push({ z, paint: () => coin((row.coinLane - 1) * LANE, y, z, k) });
     }
+    const mz = magnetZ(row);
+    if (hasMagnet(n) && mz > z0 && mz < camZ + VIEW) items.push({ z: mz, paint: () => magnet((row.coinLane - 1) * LANE, mz) });
   }
   items.push({ z: z0, paint: capybara });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.paint());
+  for (const p of sparks) if (p.z > camZ + 1) {
+    const q = at(p.x, p.y, p.z);
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 3));
+    oval(p.color, q.x, q.y, q.k * 0.08, q.k * 0.08);
+  }
+  ctx.globalAlpha = 1;
 
-  function coin(x: number, z: number, k: number) {
-    const p = at(x, 0.75, z), r = p.k * 0.34, w = Math.max(0.25, Math.abs(Math.cos(time * 4 + k * 0.5)));
+  function coin(x: number, y: number, z: number, k: number) {
+    const p = at(x, y, z), r = p.k * 0.34, w = Math.max(0.25, Math.abs(Math.cos(time * 4 + k * 0.5)));
     const s = at(x, 0, z);
     oval('rgb(60 30 60 / .25)', s.x, s.y, r * 0.8, r * 0.25);
     oval('#c97a00', p.x + r * 0.12, p.y, r * w, r); oval('#ffcf2e', p.x, p.y, r * w, r); oval('#fff0a3', p.x, p.y, r * w * 0.55, r * 0.58);
+  }
+  function magnet(x: number, z: number) {
+    const p = at(x, 1.35 + Math.sin(time * 3) * 0.1, z), u = p.k;
+    oval('rgb(255 255 255 / .55)', p.x, p.y, u * 0.55, u * 0.55);
+    ctx.lineWidth = u * 0.2; ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#ff4f5e'; ctx.beginPath(); ctx.arc(p.x, p.y + u * 0.05, u * 0.25, 0, Math.PI); ctx.stroke();
+    box('#ff4f5e', p.x - u * 0.35, p.y - u * 0.15, u * 0.2, u * 0.21); box('#ff4f5e', p.x + u * 0.15, p.y - u * 0.15, u * 0.2, u * 0.21);
+    box('#fff', p.x - u * 0.35, p.y - u * 0.32, u * 0.2, u * 0.18); box('#fff', p.x + u * 0.15, p.y - u * 0.32, u * 0.2, u * 0.18);
   }
   function palm(x: number, z: number) {
     const b = at(x, 0, z), t = at(x - 0.5, 5.2, z), u = b.k;
@@ -129,6 +147,11 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: R
     const low = run.slide > 0 && run.y === 0, sq = low ? 0.55 : 1, air = run.y > 0;
     const beat = Math.sin(z0 * 1.9), bob = air || low ? 0 : Math.abs(beat) * u * 0.07;
     oval('rgb(60 30 60 / .32)', g.x, g.y, u * 0.62 * (1 - run.y * 0.2), u * 0.17);
+    if (run.magnet > 0 && (run.magnet > 90 || run.magnet % 20 < 12)) {
+      ctx.strokeStyle = '#ff4f5e'; ctx.lineWidth = u * 0.07;
+      for (const i of [0, 0.5]) { const q = (time * 1.4 + i) % 1; ctx.globalAlpha = q; ctx.beginPath(); ctx.arc(p.x, p.y - u * 0.7, u * (1.7 - q), 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
     ctx.save(); ctx.translate(p.x, p.y - bob); ctx.rotate((run.lane - run.x) * 0.16);
     if (run.dead) ctx.rotate(0.5);
     for (const s of [-1, 1]) { // pernas
