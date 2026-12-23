@@ -199,3 +199,15 @@ a:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; border-rad
 .level li b { display: block; font-size: 14px; }
 .level li[aria-current] { border-color: var(--blue); background: var(--sky); }
 .error a { color: inherit; }
+
+/* Blocão */
+.charge { display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
+.charge .bar i { background: var(--c6); transition: transform .25s; }
+.super .charge { color: var(--sun); }
+.super .board { box-shadow: 0 7px 0 #081f54, 0 0 0 4px var(--sun), 0 0 34px var(--sun); }
+.super .slot { background: rgb(255 201 40 / .3); }
+.super .piece { animation: grow .35s ease-out; }
+.super-note { left: 50%; top: 32%; font-size: 60px; animation-duration: 1.3s; }
+@keyframes grow { from { transform: scale(.4); } 60% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .super .piece { animation: none; } }
+@media (max-height: 700px) { body.play.blocos main { gap: 8px; padding: 8px 16px; } .slot { height: 80px; } }

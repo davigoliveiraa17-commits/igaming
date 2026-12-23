@@ -16,6 +16,8 @@ export interface Game {
   round: number;
   score: number;
   streak: number;
+  charge: number; // linhas fechadas desde o último Blocão
+  bonus: number; // rodadas de Blocão que faltam, contando a atual
   moves: Move[];
 }
 
@@ -41,8 +43,28 @@ export function handFor(seed: string, round: number): Shape[] {
   });
 }
 
+export const CHARGE = 8; // linhas que soltam o Blocão
+export const BONUS = 3; // rodadas seguidas só com peças cheias
+const SOLID = ['111/111/111', '111/111', '11/11/11', '1111', '1/1/1/1', '11/11'].map((p) => SHAPES[PATTERNS.indexOf(p)]);
+/**
+ * Peças do Blocão: só quadrados, retângulos e barras. Em cada vaga entra a primeira, na ordem
+ * sorteada pelo código, que fecha linha no tabuleiro; se nenhuma fecha, a primeira que cabe.
+ */
+export function bonusHand(seed: string, round: number, board: number[]): Shape[] {
+  const spots = (s: Shape) => board.flatMap((_, i) => (canPlace(board, s, Math.floor(i / SIZE), i % SIZE) ? [i] : []));
+  const closes = (s: Shape) => spots(s).some((i) => {
+    const next = [...board];
+    for (const [r, c] of s.cells) next[i + r * SIZE + c] = 1;
+    return fullLines(next).length > 0;
+  });
+  return handFor(seed, round).map((normal, slot) => {
+    const from = hash(`${seed}:${round}:${slot}:blocao`) % SOLID.length, order = [...SOLID.slice(from), ...SOLID.slice(0, from)];
+    return order.find(closes) ?? order.find((s) => spots(s).length > 0) ?? normal;
+  });
+}
+
 export function newGame(seed: string): Game {
-  return { seed, board: Array(SIZE * SIZE).fill(0), hand: handFor(seed, 0), round: 0, score: 0, streak: 0, moves: [] };
+  return { seed, board: Array(SIZE * SIZE).fill(0), hand: handFor(seed, 0), round: 0, score: 0, streak: 0, charge: 0, bonus: 0, moves: [] };
 }
 
 export function canPlace(board: number[], shape: Shape, row: number, col: number): boolean {
@@ -88,9 +110,17 @@ export function play(game: Game, move: Move): Placed | null {
   const gained = shape.cells.length + 10 * lines.length * lines.length + (streak > 1 ? 5 * (streak - 1) : 0);
   let round = game.round;
   let hand = game.hand.map((s, i) => (i === move.slot ? null : s));
-  if (hand.every((s) => s === null)) hand = handFor(game.seed, ++round);
+  let { charge, bonus } = game;
+  if (!bonus) charge += lines.length;
+  if (charge >= CHARGE) { // Blocão: troca a mão na hora
+    charge = 0; bonus = BONUS;
+    hand = bonusHand(game.seed, ++round, board);
+  } else if (hand.every((s) => s === null)) {
+    if (bonus) bonus--;
+    hand = bonus ? bonusHand(game.seed, ++round, board) : handFor(game.seed, ++round);
+  }
   return {
-    game: { seed: game.seed, board, hand, round, score: game.score + gained, streak, moves: [...game.moves, move] },
+    game: { seed: game.seed, board, hand, round, score: game.score + gained, streak, charge, bonus, moves: [...game.moves, move] },
     cleared, gained,
   };
 }

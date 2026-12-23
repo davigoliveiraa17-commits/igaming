@@ -44,7 +44,7 @@ export function mountArcade(host: HTMLElement, { seed, goal, saved, say, onEnd }
   const track = $('track'), canvas = $('canvas') as HTMLCanvasElement, ctx = canvas.getContext('2d')!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let sparks: Spark[] = [];
-  let streak = 0, lastPick = -999, quality = 2, slow = 0, frames = 0, shown = -1, shownSec = -1, noteTimer = 0, phase = game.phase();
+  let counted = game.count(), streak = 0, lastPick = -999, quality = 2, slow = 0, frames = 0, shown = -1, shownSec = -1, noteTimer = 0, phase = game.phase();
   let frame = 0, last = performance.now(), rest = 0, paused = false, over = false, W = 0, H = 0, endAt = 0;
 
   const kit: Kit = {
@@ -64,7 +64,9 @@ export function mountArcade(host: HTMLElement, { seed, goal, saved, say, onEnd }
       lastPick = tick;
       sfx.coin(streak % 11);
       $('score').animate?.([{ scale: 1.3 }, { scale: 1 }], 160);
-      if (total % 50 === 0 && total < goal) { sfx.mark(); kit.show(`${total} ${game.unit}`); }
+      const mark = Math.floor(total / 50) * 50;
+      if (mark > counted && total < goal) { sfx.mark(); kit.show(`${mark} ${game.unit}`); }
+      counted = total;
     },
   };
   const size = () => {

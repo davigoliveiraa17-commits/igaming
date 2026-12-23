@@ -1,5 +1,5 @@
 // Estima quantas partidas batem cada meta, com jogadores simulados. Uso: npm run simular
-// ou, para um jogo só: npm run simular -- boto
+// ou, para um jogo e outras metas: npm run simular -- boto 100,200,300
 // É só um ponto de partida: as metas precisam ser revistas com partidas de pessoas reais.
 import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/blocos/engine.ts';
 import { MAX_TICKS as RIVER_TICKS, newRiver, step as flow } from '../src/boto/engine.ts';
@@ -72,7 +72,7 @@ const PLAY: Record<string, { matches: number; run(seed: string, player: number):
   } },
 };
 for (const game of GAMES.filter((g) => !process.argv[2] || g.id === process.argv[2])) {
-  const { matches, run } = PLAY[game.id], goals = game.goals.map((g) => g.points);
+  const { matches, run } = PLAY[game.id], goals = process.argv[3]?.split(',').map(Number) ?? game.goals.map((g) => g.points);
   console.log(`\n${game.name}: partidas que batem ${goals.join(' / ')} ${game.unit}`);
   for (let level = 1; level <= LEVELS; level++) {
     console.log(`  nível ${level}  `, PLAYERS.map((name, p) => {

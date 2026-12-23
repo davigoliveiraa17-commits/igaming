@@ -1,7 +1,7 @@
 import type { Mount } from '../catalog';
 import { levelOf } from '../hash';
 import { bindSoundButtons, sfx, soundButtons } from '../sound';
-import { MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Move, type Shape } from './engine';
+import { BONUS, CHARGE, HAND, MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Move, type Shape } from './engine';
 
 const pieceHtml = (shape: Shape, px: number) => {
   const h = Math.max(...shape.cells.map((c) => c[0])) + 1, w = Math.max(...shape.cells.map((c) => c[1])) + 1;
@@ -27,6 +27,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
       <button class="ghost" id="quit">Encerrar</button>
       <div class="stat" id="clock">Tempo<b id="time"></b></div></div>
     <div class="bar"><i id="bar"></i></div>
+    <div class="charge" id="charge"><span id="chargeText"></span><div class="bar"><i id="chargeBar"></i></div></div>
     <div class="board" id="board" role="group" aria-label="Tabuleiro 8 por 8">${game.board.map((_, i) =>
       `<button class="cell" data-i="${i}" aria-label="Linha ${Math.floor(i / SIZE) + 1}, coluna ${(i % SIZE) + 1}"></button>`).join('')}</div>
     <div class="tray" id="tray">${[0, 1, 2].map((n) => `<button class="slot" data-n="${n}"></button>`).join('')}</div>${soundButtons()}`;
@@ -63,6 +64,10 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
       b.setAttribute('aria-label', shape ? `Peça ${n + 1}, ${shape.cells.length} casas${fits ? '' : ', não cabe agora'}` : 'Peça já usada');
     });
     document.getElementById('score')!.textContent = String(g.score);
+    const left = g.bonus ? (g.bonus - 1) * HAND + g.hand.filter(Boolean).length : 0;
+    host.classList.toggle('super', left > 0);
+    document.getElementById('chargeText')!.textContent = left ? `Blocão! ${left === 1 ? 'Última peça' : `Mais ${left} peças`}` : `Blocão: ${g.charge} de ${CHARGE} linhas`;
+    document.getElementById('chargeBar')!.style.transform = `scaleX(${left ? left / (BONUS * HAND) : g.charge / CHARGE})`;
   }
 
   function loop() {
@@ -81,7 +86,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
     const lines = done.cleared.length > 0;
     // Os pontos de linha são 10 × linhas²; o resto vem das casas e do combo.
     const lineCount = lines ? Math.round(Math.sqrt((done.gained - shape!.cells.length - Math.max(0, 5 * (done.game.streak - 1))) / 10)) : 0;
-    const before = game.board;
+    const before = game.board, started = !game.bonus && done.game.bonus > 0;
     game = done.game;
     selected = null;
     paint();
@@ -104,6 +109,13 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
     note.className = `gain${lines ? ' loud' : ''}`;
     note.textContent = `+${done.gained}`;
     const praise = [lineCount > 1 ? ['', '', 'Dupla!', 'Tripla!'][lineCount] ?? 'Incrível!' : '', game.streak > 1 ? `Combo ${game.streak}` : ''].filter(Boolean).join(' ');
+    if (started) {
+      sfx.dive(); navigator.vibrate?.([30, 40, 60]);
+      const big = Object.assign(document.createElement('div'), { className: 'gain loud super-note', textContent: 'Blocão!' });
+      big.addEventListener('animationend', () => big.remove());
+      document.getElementById('board')!.append(big);
+      say('Blocão: nove peças cheias seguidas.');
+    } else if (before && game.bonus === 1 && game.hand.filter(Boolean).length === HAND) sfx.fading();
     if (praise) note.append(Object.assign(document.createElement('small'), { textContent: praise }));
     note.style.left = `${Math.min(80, Math.max(20, ((col + 1) / SIZE) * 100))}%`;
     note.style.top = `${Math.min(85, Math.max(12, ((row + 1) / SIZE) * 100))}%`;
@@ -197,6 +209,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   }
   function stopAll() {
     over = true;
+    host.classList.remove('super');
     cancelAnimationFrame(tick);
     removeEventListener('resize', measure);
     document.querySelectorAll('.drag').forEach((d) => d.remove());

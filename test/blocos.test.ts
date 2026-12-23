@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MATCH_MS, SHAPES, SIZE, bigChance, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/blocos/engine';
+import { MATCH_MS, SHAPES, BONUS, CHARGE, HAND, SIZE, bigChance, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/blocos/engine';
 
 function greedy(seed: string, limit = 400): Game {
   let g = newGame(seed);
@@ -38,6 +38,25 @@ it('peças grandes ficam mais comuns a cada rodada e a cada nível', () => {
   expect(big(1, 20)).toBeGreaterThan(big(1, 0) * 1.2);
   expect(big(4, 0)).toBeGreaterThan(big(1, 0) * 1.4);
   expect(bigChance(4, 999)).toBe(60);
+});
+
+it('oito linhas soltam o Blocão: nove peças cheias, e depois as normais voltam', () => {
+  const g = { ...newGame('blocao'), charge: CHARGE - 1 };
+  g.hand = [SHAPES[0], SHAPES[0], SHAPES[0]];
+  for (let k = 1; k < SIZE; k++) g.board[k] = 1;
+  let now = play(g, { slot: 0, row: 0, col: 0, t: 0 })!.game;
+  expect([now.charge, now.bonus, now.hand.filter(Boolean).length]).toEqual([0, BONUS, HAND]);
+  let seen = 0;
+  while (now.bonus) {
+    const slot = now.hand.findIndex(Boolean), s = now.hand[slot]!;
+    const h = Math.max(...s.cells.map((c) => c[0])) + 1, w = Math.max(...s.cells.map((c) => c[1])) + 1;
+    expect(s.cells.length).toBe(h * w);
+    expect(s.cells.length).toBeGreaterThanOrEqual(4);
+    const at = now.board.findIndex((_, i) => canPlace(now.board, s, Math.floor(i / SIZE), i % SIZE));
+    now = play(now, { slot, row: Math.floor(at / SIZE), col: at % SIZE, t: 0 })!.game;
+    seen++;
+  }
+  expect(seen).toBe(BONUS * HAND);
 });
 
 describe('regras', () => {

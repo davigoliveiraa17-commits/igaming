@@ -32,6 +32,7 @@ npm run build   # gera dist/index.html
 - O valor da entrada define o nível, em faixas fixas e iguais para todos (`LEVEL_MAX` em `src/wallet.ts`). O nível aparece antes de pagar, faz parte do código da partida e tem treino grátis igual. A dificuldade também sobe durante a partida.
 - As regras são iguais em todas as contas: não existe conta com jogo mais fácil.
 - Nome, personagens, arte e sons próprios: nada copiado de jogos existentes.
+- Poderes têm regra fixa e igual para todos: mergulho no Cai, Pitanga (barra cheia), Blocão no Ladrilho (oito linhas) e cinco itens no Corre, Capivara, sempre na mesma ordem e distância. As metas foram recalibradas com eles.
 - Só a meta batida é comemorada. Derrota não parece vitória, não há "quase ganhou" e nada pressiona a pessoa a jogar de novo.
 - A meta e o prêmio aparecem antes da partida.
 

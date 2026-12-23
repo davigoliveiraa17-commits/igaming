@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bot } from '../scripts/bot';
-import { MAX_TICKS, newRun, replayRun, rowAt, step } from '../src/corrida/engine';
+import { FIRST_ROW, LASTS, MAX_TICKS, ROW_GAP, TRAM, newRun, replayRun, rowAt, step } from '../src/corrida/engine';
 
 const full = (seed: string) => { const r = newRun(seed); while (!r.dead && r.tick < MAX_TICKS) step(r, bot(r)); return r; };
 
@@ -31,6 +31,35 @@ describe('corrida', () => {
     let high = 0;
     for (let i = 0; i < 25; i++) { step(j); high = Math.max(high, j.y); }
     expect(high).toBeGreaterThan(1);
+  });
+  it('bonde bloqueia a faixa inteira, mas nunca o caminho entre duas faixas livres', () => {
+    let trams = 0;
+    for (let s = 0; s < 40; s++) for (let n = 0; n < 150; n++) {
+      const row = rowAt(`b${s}.${(s % 4) + 1}`, n), next = rowAt(`b${s}.${(s % 4) + 1}`, n + 1);
+      row.lanes.forEach((kind, lane) => {
+        if (kind !== 'tram') return;
+        trams++;
+        expect(lane < Math.min(row.coinLane, next.coinLane) || lane > Math.max(row.coinLane, next.coinLane)).toBe(true);
+      });
+    }
+    expect(trams).toBeGreaterThan(500);
+    const n = Array.from({ length: 80 }, (_, i) => i).find((i) => rowAt('t', i).lanes.includes('tram'))!;
+    const r = newRun('t'), lane = rowAt('t', n).lanes.indexOf('tram');
+    Object.assign(r, { z: FIRST_ROW + n * ROW_GAP + TRAM - 1, lane, x: lane, y: 2.5, vy: 1 });
+    const flying = { ...structuredClone(r), fly: LASTS.fly };
+    step(r); step(flying);
+    expect([r.dead, flying.dead]).toEqual([true, false]);
+  });
+  it('boia salva uma vez, e a botinha passa por cima do quiosque', () => {
+    const n = Array.from({ length: 80 }, (_, i) => i).find((i) => rowAt('q', i).lanes.includes('wall'))!;
+    const lane = rowAt('q', n).lanes.indexOf('wall'), z = FIRST_ROW + n * ROW_GAP;
+    const start = (more: object) => Object.assign(newRun('q'), { z: z - 2.6, lane, x: lane }, more);
+    const past = (r: ReturnType<typeof newRun>, jump: boolean) => { step(r, jump ? 'up' : undefined); while (!r.dead && r.z < z + 1) step(r); return r; };
+    expect(past(start({}), true).dead).toBe(true);
+    expect(past(start({ boots: 100 }), true).dead).toBe(false);
+    const saved = past(start({ shield: 1 }), false);
+    expect([saved.dead, saved.shield]).toEqual([false, 0]);
+    expect(saved.grace).toBeGreaterThan(0);
   });
   it('quem não faz nada bate', () => {
     const r = newRun('parado');
