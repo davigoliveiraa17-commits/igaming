@@ -7,6 +7,7 @@ import { GAMES, type GameInfo, type Session } from './catalog';
 import { draw } from './corrida/art';
 import { newRun } from './corrida/engine';
 import { mountCorrida } from './corrida/ui';
+import { levelOf, withLevel } from './hash';
 import { KIND_LABEL, add, balanceOf, matchResult, valid, type Entry, type Kind } from './ledger';
 import { drawSlide } from './pinguim/art';
 import { newSlide } from './pinguim/engine';
@@ -15,14 +16,14 @@ import { drawTower } from './pitanga/art';
 import { newFall } from './pitanga/engine';
 import { mountPitanga } from './pitanga/ui';
 import { bindSoundButtons, sfx, soundButtons, startMusic, stopMusic, unlockSound } from './sound';
-import { DEPOSITS, DEPOSIT_MIN, ENTRIES, PIX, START, WITHDRAW_MIN, brl, parseBrl, plain, prizeFor, settle, type PixType } from './wallet';
+import { DEPOSITS, DEPOSIT_MIN, ENTRIES, ENTRY_MIN, LEVEL_MAX, PIX, START, WITHDRAW_MIN, brl, levelFor, parseBrl, plain, prizeFor, settle, type PixType } from './wallet';
 
 type GameId = GameInfo['id'];
 interface State {
   phase: 'menu' | 'play' | 'result';
   game: GameId;
   paid: boolean; // false = treino
-  entry: number;
+  entry: number; // em centavos; define o nível
   goal: number; // posição na lista de metas do jogo
   ledger: Entry[];
   seed: string;
@@ -71,7 +72,7 @@ function load() {
       const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null');
       if (Number.isInteger(old?.balance) && old.balance >= 0) s.ledger = opening(old.balance);
     }
-    if (ENTRIES.includes(d?.entry)) s.entry = d.entry;
+    if (Number.isSafeInteger(d?.entry) && d.entry >= ENTRY_MIN) s.entry = d.entry;
   } catch { /* começa do zero */ }
 }
 
@@ -119,7 +120,7 @@ function menu() {
       <a class="add" href="#deposito">Depositar</a>
     </div></header>
     <div class="page wrap">${body()}
-      <p class="foot">Protótipo com créditos fictícios. Nenhum valor é cobrado, pago ou enviado. As regras e a dificuldade são iguais para todos, inclusive no treino.</p></div>
+      <p class="foot">Protótipo com créditos fictícios. Nenhum valor é cobrado, pago ou enviado. As regras são iguais para todos: a dificuldade depende só do valor da entrada e do andamento da partida.</p></div>
     <nav class="tabs" aria-label="Seções">${links(current)}</nav>`;
   notice = '';
   paintCovers();
@@ -162,18 +163,24 @@ function gamesPage() {
     <div class="cards">${GAMES.filter((g) => genre === 'Todos' || g.type === genre).map(card).join('')}</div>`;
 }
 function gamePage() {
-  const g = info(view().game), poor = balance() < s.entry;
+  const g = info(view().game);
   return `<div class="game"><div class="poster">${cover(g.id)}</div><section class="sheet">
       <h1>${g.name}</h1><p>${g.how}</p>
-      <h2>Entrada</h2>
-      <div class="entries" role="group" aria-label="Valor da entrada">${ENTRIES.map((e) => `<button data-e="${e}" aria-pressed="${e === s.entry}">${brl(e)}</button>`).join('')}</div>
+      <h2>Quanto você quer apostar?</h2>
+      <div class="entries four" role="group" aria-label="Sugestões de entrada">${ENTRIES.map((e) => `<button data-e="${e}">${brl(e)}</button>`).join('')}</div>
+      <label class="field" for="entry">Valor da entrada
+        <span><i>R$</i><input id="entry" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0,00" value="${plain(s.entry)}" aria-describedby="error"></span></label>
+      <div class="level"><b id="level" role="status"></b>
+        <ol aria-label="Níveis por valor da entrada">${LEVEL_MAX.map((max, i) =>
+          `<li data-level="${i + 1}"><b>Nível ${i + 1}</b>${max < Infinity ? `até ${brl(max)}` : `acima de ${brl(LEVEL_MAX[i - 1])}`}</li>`).join('')}</ol>
+        <p class="small">Quanto maior a entrada, mais difícil o jogo começa, e ele fica mais difícil até o fim da partida. A porcentagem do prêmio é a mesma em todos os níveis.</p></div>
       <h2>Meta em até 2 minutos</h2>
       <div class="entries" role="group" aria-label="Meta">${g.goals.map((t, i) =>
-        `<button data-g="${i}" aria-pressed="${i === s.goal}">${t.points} ${g.unit}<small>recebe ${brl(prizeFor(s.entry, t))}</small></button>`).join('')}</div>
-      ${poor ? '<p>Seu saldo não cobre esta entrada. Você pode treinar grátis ou <a href="#deposito">fazer um depósito simulado</a>.</p>' : ''}
-      <button class="big" id="go" ${poor ? 'disabled' : ''}>Jogar por ${brl(s.entry)}</button>
+        `<button data-g="${i}">${t.points} ${g.unit}<small></small></button>`).join('')}</div>
+      <p class="error" id="error" role="alert"></p>
+      <button class="big" id="go">Jogar</button>
       <button class="plain" id="practice">Treinar grátis</button>
-      <p class="small">Se não bater a meta, você perde a entrada.</p>
+      <p class="small">Se não bater a meta, você perde a entrada. O treino é igual ao jogo pago do mesmo nível.</p>
       ${soundButtons()}</section></div>`;
 }
 type Money = 'deposito' | 'saque';
@@ -275,19 +282,50 @@ function bindMenu() {
     }));
   pick('genre', (v) => { genre = v; });
   pick('filter', (v) => { filter = v as typeof filter; });
-  pick('e', (v) => { s.entry = Number(v); });
-  pick('g', (v) => { s.goal = Number(v); });
   const page = view().page;
   if (page === 'deposito' || page === 'saque') bindMoney(page);
+  if (page === 'jogo') bindEntry();
+  bindSoundButtons();
+}
+
+/** Nível, prêmios e botões acompanham o valor enquanto a pessoa digita. */
+function bindEntry() {
+  const field = document.getElementById('entry') as HTMLInputElement, error = document.getElementById('error')!;
+  const go = document.getElementById('go') as HTMLButtonElement, practice = document.getElementById('practice') as HTMLButtonElement;
+  const each = (name: string, fn: (b: HTMLElement, v: number) => void) => document.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((b) => fn(b, Number(b.dataset[name])));
+  const refresh = () => {
+    const cents = parseBrl(field.value), ok = cents !== null && cents >= ENTRY_MIN, level = ok ? levelFor(cents) : 0;
+    if (ok) s.entry = cents;
+    const poor = ok && cents > balance();
+    error.innerHTML = !ok ? `A entrada mínima é de ${brl(ENTRY_MIN)}.`
+      : poor ? `Seu saldo é de ${brl(balance())}. Escolha um valor menor, treine grátis ou <a href="#deposito">faça um depósito simulado</a>.` : '';
+    field.toggleAttribute('aria-invalid', false);
+    if (!ok || poor) field.setAttribute('aria-invalid', 'true');
+    document.getElementById('level')!.textContent = ok ? `Você vai jogar no nível ${level}` : 'Digite um valor para ver o nível';
+    each('level', (li, v) => { if (v === level) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); });
+    each('e', (b, v) => b.setAttribute('aria-pressed', String(v === cents)));
+    each('g', (b, v) => {
+      b.setAttribute('aria-pressed', String(v === s.goal));
+      b.querySelector('small')!.textContent = ok ? `recebe ${brl(prizeFor(cents, info().goals[v]))}` : '';
+    });
+    go.disabled = !ok || poor; practice.disabled = !ok;
+    go.textContent = ok ? `Jogar por ${brl(cents)}` : 'Jogar';
+    practice.textContent = ok ? `Treinar grátis no nível ${level}` : 'Treinar grátis';
+  };
+  const tap = (fn: () => void) => () => { unlockSound(); sfx.tap(); fn(); refresh(); save(); };
+  each('e', (b, v) => b.addEventListener('click', tap(() => { field.value = plain(v); })));
+  each('g', (b, v) => b.addEventListener('click', tap(() => { s.goal = v; })));
+  field.addEventListener('input', refresh);
+  field.addEventListener('change', save);
   on('go', () => begin(true));
   on('practice', () => begin(false));
-  bindSoundButtons();
+  refresh();
 }
 
 function begin(paid: boolean) {
   unlockSound();
-  if (paid && !post('entrada', -s.entry, info().name)) return;
-  Object.assign(s, { paid, seed: newSeed(), phase: 'play' });
+  if (paid && !post('entrada', -s.entry, `${info().name}, nível ${levelFor(s.entry)}`)) return;
+  Object.assign(s, { paid, seed: withLevel(newSeed(), levelFor(s.entry)), phase: 'play' });
   scrollTo(0, 0);
   render();
 }
@@ -323,6 +361,7 @@ function result() {
         <div><dt>Prêmio recebido</dt><dd>${brl(s.payout)}</dd></div>
         <div><dt>Saldo fictício</dt><dd>${brl(balance())}</dd></div>
       </dl>` : '<p>Treino: nada foi cobrado.</p>'}
+      <p>Você jogou no nível ${levelOf(s.seed)}.</p>
       <button class="big" id="home">Voltar ao jogo</button>
       <button class="plain" id="games">Ver outros jogos</button>
       <p class="small">Código da partida: ${s.seed}. Créditos fictícios.</p></section>`;

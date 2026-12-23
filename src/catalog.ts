@@ -20,7 +20,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'boto', name: 'Sopra, Boto', type: 'Bolhas', unit: 'bolhas', yours: 'Suas bolhas',
     short: 'Mire, sopre e junte três bolhas iguais.',
-    how: 'Arraste o dedo para mirar e solte para soprar. Três ou mais bolhas iguais estouram, e as que ficam soltas também contam. Toque no boto para trocar de bolha. A cada quatro sopros sem estourar, desce uma fileira. Não deixe chegar à linha.',
+    how: 'Arraste o dedo para mirar e solte para soprar. Três ou mais bolhas iguais estouram, e as que ficam soltas também contam. Toque no boto para trocar de bolha. Quando acabam os sopros sem estourar, desce uma fileira. Não deixe chegar à linha.',
     goals: [{ points: 120, percent: 120 }, { points: 200, percent: 150 }, { points: 300, percent: 200 }],
   },
   {

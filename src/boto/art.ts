@@ -1,6 +1,6 @@
 // Desenho do rio, das bolhas e do boto em canvas 2D. Só lê o estado.
 import type { Spark } from '../arcade';
-import { LINE, ROW_H, SHOOT, WIDTH, bubbles, colsIn, xOf, yOf, type Cell, type River } from './engine';
+import { LINE, ROW_H, SHOOT, WIDTH, bubbles, colsIn, missLimit, xOf, yOf, type Cell, type River } from './engine';
 
 export interface Pop { x: number; y: number; color: number; at: number; fall: boolean }
 interface Look {
@@ -136,11 +136,13 @@ export function drawRiver(ctx: CanvasRenderingContext2D, W: number, H: number, r
     ctx.restore();
     if (!r.ball || cover) bubble(x, y, u * 0.5 * (r.dead ? 0.8 : 1), r.hold[0]);
   }
-  /** Próxima bolha. */
+  /** Próxima bolha e quantos sopros sem estourar faltam para descer uma fileira. */
   function spare() {
+    const limit = missLimit(r.seed, r.tick), lx = X(SHOOT.x - 2.75);
+    for (let i = 0; i < limit; i++) oval(i < limit - r.misses ? '#fff' : 'rgb(255 255 255 / .25)', lx + (i - (limit - 1) / 2) * u * 0.42, Y(SHOOT.y + 1), u * 0.14, u * 0.14);
     const nx = X(SHOOT.x + 2.75), ny = Y(SHOOT.y + 1);
     oval('rgb(255 255 255 / .18)', nx, ny, u * 0.62, u * 0.62); bubble(nx, ny, u * 0.4, r.hold[1]);
-    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(12, u * 0.34)}px 'Baloo 2', sans-serif`; ctx.textAlign = 'center'; ctx.fillText('Trocar', nx, ny - u * 0.78);
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(12, u * 0.34)}px 'Baloo 2', sans-serif`; ctx.textAlign = 'center'; ctx.fillText('Trocar', nx, ny - u * 0.78); ctx.fillText('Sopros', lx, ny - u * 0.78);
   }
 }
 /** Partida parada para a capa: poucas fileiras, com uma falha no meio. */

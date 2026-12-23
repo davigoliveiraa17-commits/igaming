@@ -1,5 +1,6 @@
 import { mountArcade } from '../arcade';
 import type { Mount } from '../catalog';
+import { levelOf } from '../hash';
 import { sfx } from '../sound';
 import { drawSlide } from './art';
 import { EDGE, MAX_TICKS, newSlide, replaySlide, speed, step, type Steer } from './engine';
@@ -7,6 +8,7 @@ import { EDGE, MAX_TICKS, newSlide, replaySlide, speed, step, type Steer } from 
 export const mountPinguim: Mount = (host, match) => {
   const old = match.saved as { power: number; steers: Steer[]; tick: number } | undefined;
   const s = (old && replaySlide(match.seed, old.power, old.steers, old.tick)) || newSlide(match.seed);
+  const level = levelOf(match.seed);
   let prev = { z: s.z, x: s.x, y: s.y };
   let launched = s.tick > 0, pull = 0, aim = s.aim, held = 0, lastSwish = 0;
   const limit = (x: number) => Math.round(Math.max(-EDGE * 100, Math.min(EDGE * 100, x)));
@@ -15,7 +17,8 @@ export const mountPinguim: Mount = (host, match) => {
   return mountArcade(host, match, {
     song: 'pinguim', label: 'Pinguim deslizando de barriga no gelo', unit: 'peixes', maxTicks: MAX_TICKS,
     tick: () => s.tick, count: () => s.fish, dead: () => s.dead,
-    pace: () => (speed(s.tick, 0) / 12) * 0.3 + 0.7,
+    pace: () => (speed(s.tick, 0, level) / 12) * 0.3 + 0.7,
+    phase: () => 1 + Math.floor(s.tick / 1800),
     started: () => launched,
     save: () => (launched ? { power: s.power, steers: s.steers, tick: s.tick } : undefined),
     // Os peixes que valem são os da descida refeita, como um servidor faria.
@@ -24,7 +27,7 @@ export const mountPinguim: Mount = (host, match) => {
     paint(ctx, W, H, a, time, sparks, calm) {
       const mix = (from: number, to: number) => from + (to - from) * a;
       const view = { ...s, z: mix(prev.z, s.z), x: mix(prev.x, s.x), y: mix(prev.y, s.y) };
-      drawSlide(ctx, W, H, view, time, { sparks, pull: launched ? -1 : pull, rush: calm ? 0 : Math.min(1, (speed(s.tick, s.power) - 12) / 13) });
+      drawSlide(ctx, W, H, view, time, { sparks, pull: launched ? -1 : pull, rush: calm ? 0 : Math.min(1, (speed(s.tick, s.power, level) - 12) / 13) });
     },
     advance(kit) {
       const { fish, turbo, y, vy, vx } = s;

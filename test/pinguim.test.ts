@@ -6,8 +6,8 @@ const full = (seed: string, power: number) => { const s = newSlide(seed, power);
 
 describe('pinguim', () => {
   it('toda descida pode ser vencida até o fim, com qualquer lançamento', () => {
-    for (let n = 0; n < 150; n++) {
-      const s = full(`gelo-${n}`, (n * 37) % 101);
+    for (let n = 0; n < 200; n++) {
+      const s = full(`gelo-${n}.${(n % 4) + 1}`, (n * 37) % 101);
       expect(s.dead, `gelo-${n} em z=${s.z}`).toBe(false);
       expect(s.fish).toBeGreaterThan(300);
     }

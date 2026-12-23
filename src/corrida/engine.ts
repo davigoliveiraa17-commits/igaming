@@ -1,6 +1,6 @@
 // Regras da corrida, em passos fixos de 1/60 s. Sem DOM e sem relógio: com o código
 // da partida e os comandos, o servidor refaz a corrida e confere as moedas.
-import { hash } from '../hash.ts';
+import { hash, levelOf } from '../hash.ts';
 
 export const TPS = 60;
 export const MAX_TICKS = 120 * TPS;
@@ -27,10 +27,12 @@ export function rowAt(seed: string, n: number): Row {
   if (!row) {
     if (cache.size > 2000) cache.clear();
     const safe = hash(`${key}:livre`) % LANES;
+    // Quanto mais longe e maior o nível, mais fileiras pedem pulo ou deslize e mais quiosques aparecem.
+    const hard = Math.min(36, Math.floor(n / 4) + (levelOf(seed) - 1) * 8);
     const lanes = Array.from({ length: LANES }, (_, lane): Obstacle => {
       const r = hash(`${key}:${lane}`) % 100;
-      if (lane === safe) return r < 30 ? 'low' : r < 55 ? 'high' : 'none';
-      return r < 45 ? 'wall' : r < 65 ? 'low' : r < 82 ? 'high' : 'none';
+      if (lane === safe) return r < 26 + hard / 2 ? 'low' : r < 48 + hard ? 'high' : 'none';
+      return r < 42 + hard ? 'wall' : r < 64 + hard * 0.7 ? 'low' : r < 82 + hard * 0.4 ? 'high' : 'none';
     });
     row = { z: FIRST_ROW + n * ROW_GAP, lanes, coinLane: safe };
     cache.set(key, row);
@@ -47,8 +49,8 @@ export function coinAt(row: Row, k: number): { z: number; y: number } {
 export const hasMagnet = (n: number) => n % 12 === 5;
 export const magnetZ = (row: Row) => row.z - 8.5;
 
-/** Metros por segundo. Acelera igual para todo mundo, só com o tempo de corrida. */
-export const speed = (tick: number) => Math.min(26, 11 + (tick / TPS) * 0.16);
+/** Metros por segundo. Depende só do nível e do tempo de corrida. */
+export const speed = (tick: number, level: number) => Math.min(27, 9.5 + level * 1.5 + (tick / TPS) * 0.16);
 
 export const newRun = (seed: string): Run => ({
   seed, tick: 0, z: 0, lane: 1, x: 1, y: 0, vy: 0, slide: 0, jumpSoon: 0, magnet: 0, coins: 0, taken: [], dead: false, inputs: [],
@@ -70,7 +72,7 @@ export function step(run: Run, action?: Action): void {
   }
   if (run.magnet > 0) run.magnet--;
   const from = run.z;
-  run.z += speed(run.tick) / TPS;
+  run.z += speed(run.tick, levelOf(run.seed)) / TPS;
   run.tick++;
   const dx = run.lane - run.x;
   run.x = Math.abs(dx) <= 1 / 7 ? run.lane : run.x + Math.sign(dx) / 7;

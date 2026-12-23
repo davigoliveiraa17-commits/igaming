@@ -1,5 +1,5 @@
 // Regras da torre, em passos fixos de 1/60 s. Sem DOM e sem relógio, como nos outros jogos.
-import { hash } from '../hash.ts';
+import { hash, levelOf } from '../hash.ts';
 
 export const TPS = 60;
 export const MAX_TICKS = 120 * TPS;
@@ -27,13 +27,14 @@ export function floorAt(seed: string, n: number): Floor {
   }
   while (list.length <= n) {
     const i = list.length, key = `${seed}:torre:${i}`, above = list[i - 1];
-    const width = i < 8 ? 4 : i < 40 || i % 3 ? 3 : 2;
+    // Vãos menores e mais espinhos conforme desce; cada nível começa 16 andares à frente.
+    const hard = i + (levelOf(seed) - 1) * 16, width = hard < 8 ? 4 : hard < 40 ? 3 : i % (hard < 80 ? 3 : 2) ? 3 : 2;
     // No primeiro andar o vão fica longe da frente: a queda começa em chão firme.
     const start = above ? (above.start + 2 + (hash(`${key}:vao`) % 9)) % SEGS : 5 + (hash(`${key}:vao`) % 5);
     const inGap = (f: { start: number; width: number } | undefined, s: number) => !!f && (s - f.start + SEGS) % SEGS < f.width;
     const segs = Array.from({ length: SEGS }, (_, s): Seg => (inGap({ start, width }, s) ? 'gap' : 'solid'));
     const free = segs.map((_, s) => s).filter((s) => segs[s] === 'solid' && !inGap(above, s));
-    const thorns = i < 3 ? 0 : Math.min(4, 1 + Math.floor(i / 14));
+    const thorns = i < 3 ? 0 : Math.min(5, 1 + Math.floor(hard / 14));
     for (let k = 0; k < thorns && free.length; k++) segs[free.splice(hash(`${key}:espinho:${k}`) % free.length, 1)[0]] = 'thorn';
     list.push({ segs, start, width });
   }

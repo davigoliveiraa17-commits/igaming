@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bubbleBot } from '../scripts/bot';
-import { LINE, MAX_TICKS, MISSES, bubbles, colsIn, group, newRiver, replayRiver, step, trace, type River } from '../src/boto/engine';
+import { LINE, MAX_TICKS, bubbles, colsIn, group, missLimit, newRiver, replayRiver, step, trace, type River } from '../src/boto/engine';
 
-const run = (seed: string, play = bubbleBot(30)) => {
+const run = (seed: string, play = bubbleBot(14)) => {
   const r = newRiver(seed);
   while (!r.dead && r.tick < MAX_TICKS) step(r, play(r));
   return r;
@@ -35,16 +35,15 @@ describe('bolhas', () => {
       const top = r.top;
       shoot(r, 0, -1000);
       quiet += r.last!.popped.length ? 0 : 1;
-      if (quiet === MISSES) { expect(r.top).toBeGreaterThan(top); quiet = 0; }
+      if (quiet >= missLimit('erro', r.tick)) { expect(r.top).toBeGreaterThan(top); quiet = 0; }
     }
     expect(r.dead).toBe(true);
     expect(r.top - Math.min(...bubbles(r).map((b) => b.row))).toBeGreaterThanOrEqual(LINE);
   });
-  it('toda partida testada pode ser jogada até o fim', () => {
+  it('a maior meta pode ser batida em todos os níveis', () => {
     for (let n = 0; n < 12; n++) {
-      const r = run(`rio-${n}`);
-      expect(r.dead, `rio-${n}`).toBe(false);
-      expect(r.count).toBeGreaterThan(200);
+      const r = run(`rio-${n}.${(n % 4) + 1}`);
+      expect(r.count, `rio-${n}`).toBeGreaterThanOrEqual(300);
     }
   }, 30_000);
   it('refaz a partida e recusa comando impossível', () => {

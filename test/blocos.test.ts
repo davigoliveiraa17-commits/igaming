@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MATCH_MS, SHAPES, SIZE, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/blocos/engine';
+import { MATCH_MS, SHAPES, SIZE, bigChance, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/blocos/engine';
 
 function greedy(seed: string, limit = 400): Game {
   let g = newGame(seed);
@@ -24,9 +24,20 @@ describe('justiça', () => {
   });
   it('sorteia todas as peças com frequência parecida', () => {
     const count = new Map(SHAPES.map((s) => [s, 0]));
-    for (let r = 0; r < 23_000 / 3; r++) for (const s of handFor('freq', r)) count.set(s, count.get(s)! + 1);
+    for (let r = 0; r < 23_000 / 3; r++) for (const s of handFor(`freq-${r}`, 0)) count.set(s, count.get(s)! + 1);
     for (const n of count.values()) { expect(n).toBeGreaterThan(800); expect(n).toBeLessThan(1200); }
   });
+});
+
+it('peças grandes ficam mais comuns a cada rodada e a cada nível', () => {
+  const big = (level: number, round: number) => {
+    let n = 0;
+    for (let i = 0; i < 1500; i++) for (const s of handFor(`g${i}.${level}`, round)) if (s.cells.length > 4) n++;
+    return n;
+  };
+  expect(big(1, 20)).toBeGreaterThan(big(1, 0) * 1.2);
+  expect(big(4, 0)).toBeGreaterThan(big(1, 0) * 1.4);
+  expect(bigChance(4, 999)).toBe(60);
 });
 
 describe('regras', () => {

@@ -1,4 +1,5 @@
 import type { Mount } from '../catalog';
+import { levelOf } from '../hash';
 import { bindSoundButtons, sfx, soundButtons } from '../sound';
 import { MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Move, type Shape } from './engine';
 
@@ -22,7 +23,7 @@ export const mountBlocos: Mount = (host, { seed, goal, saved, say, onEnd }) => {
   const measure = () => { cellPx = document.querySelector('.cell')!.getBoundingClientRect().width + 3; };
 
   host.innerHTML = `
-    <div class="row"><div class="stat">Meta ${goal}<b id="score">${game.score}</b></div>
+    <div class="row"><div class="stat">Nível ${levelOf(seed)}, meta ${goal}<b id="score">${game.score}</b></div>
       <button class="ghost" id="quit">Encerrar</button>
       <div class="stat" id="clock">Tempo<b id="time"></b></div></div>
     <div class="bar"><i id="bar"></i></div>

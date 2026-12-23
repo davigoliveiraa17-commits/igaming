@@ -16,6 +16,7 @@ export const mountPitanga: Mount = (host, match) => {
     song: 'pitanga', label: 'Pitanga descendo uma torre de frutas', unit: 'andares', maxTicks: MAX_TICKS,
     tick: () => f.tick, count: () => f.passed, dead: () => f.dead,
     pace: () => 1 + Math.min(0.18, f.next / 700),
+    phase: () => 1 + Math.floor(f.passed / 28),
     save: () => ({ turns: f.turns, tick: f.tick }),
     // Os andares que valem são os da queda refeita, como um servidor faria.
     score: () => replayFall(match.seed, f.turns, f.tick)?.passed ?? 0,

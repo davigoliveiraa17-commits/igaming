@@ -1,5 +1,6 @@
 // Tela comum aos jogos de corrida: canvas, relógio em passos fixos, pausa, placar e efeitos.
 import type { Match, Session } from './catalog';
+import { levelOf } from './hash';
 import { bindSoundButtons, setPace, sfx, soundButtons, startMusic, stopMusic, type Song } from './sound';
 
 export const TPS = 60;
@@ -17,6 +18,8 @@ export interface Arcade {
   song: Song; label: string; unit: string;
   tick(): number; maxTicks: number; count(): number; dead(): boolean;
   pace(): number;
+  /** Trecho da partida; ao mudar, a tela avisa que ficou mais difícil. */
+  phase(): number;
   /** Um passo das regras. */
   advance(kit: Kit): void;
   /** Desenha a fração `a` entre o passo anterior e o atual. */
@@ -30,9 +33,9 @@ export interface Arcade {
   save(): unknown;
 }
 
-export function mountArcade(host: HTMLElement, { goal, saved, say, onEnd }: Match, game: Arcade): Session {
+export function mountArcade(host: HTMLElement, { seed, goal, saved, say, onEnd }: Match, game: Arcade): Session {
   host.innerHTML = `<div class="track" id="track"><canvas id="canvas" role="img" aria-label="${game.label}"></canvas>
-    <div class="row hud"><div class="stat">Meta ${goal}<b id="score">0</b></div>
+    <div class="row hud"><div class="stat">Nível ${levelOf(seed)}, meta ${goal}<b id="score">0</b></div>
       <button class="ghost" id="pause">Pausar</button>
       <div class="stat">Tempo<b id="time"></b></div></div>
     <div class="note" id="note" aria-hidden="true"></div>
@@ -41,7 +44,7 @@ export function mountArcade(host: HTMLElement, { goal, saved, say, onEnd }: Matc
   const track = $('track'), canvas = $('canvas') as HTMLCanvasElement, ctx = canvas.getContext('2d')!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let sparks: Spark[] = [];
-  let streak = 0, lastPick = -999, quality = 2, slow = 0, frames = 0, shown = -1, shownSec = -1, noteTimer = 0;
+  let streak = 0, lastPick = -999, quality = 2, slow = 0, frames = 0, shown = -1, shownSec = -1, noteTimer = 0, phase = game.phase();
   let frame = 0, last = performance.now(), rest = 0, paused = false, over = false, W = 0, H = 0, endAt = 0;
 
   const kit: Kit = {
@@ -89,7 +92,7 @@ export function mountArcade(host: HTMLElement, { goal, saved, say, onEnd }: Matc
     const gap = Math.min(100, Math.max(0, t - last)), dt = gap / 1000;
     if (kit.live()) {
       if (game.started?.() ?? true) rest += gap;
-      while (rest >= 1000 / TPS && !ended()) { game.advance(kit); rest -= 1000 / TPS; if (game.tick() % 60 === 0) setPace(game.pace()); }
+      while (rest >= 1000 / TPS && !ended()) { game.advance(kit); if (game.phase() > phase && !ended()) { phase = game.phase(); sfx.level(); kit.show(`Fase ${phase}`); } rest -= 1000 / TPS; if (game.tick() % 60 === 0) setPace(game.pace()); }
       if (ended()) {
         endAt = t + 700; rest = 1000 / TPS; stopMusic();
         if (game.dead()) { sfx.crash(); navigator.vibrate?.(120); }
@@ -134,7 +137,7 @@ export function mountArcade(host: HTMLElement, { goal, saved, say, onEnd }: Matc
   bindSoundButtons();
   game.bind(kit);
   size();
-  say(`Partida iniciada. Meta de ${goal} ${game.unit}.`);
+  say(`Partida iniciada no nível ${levelOf(seed)}. Meta de ${goal} ${game.unit}.`);
   if (saved) setPause(true);
   frame = requestAnimationFrame(loop);
   return { save: () => game.save(), stop };

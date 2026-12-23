@@ -189,3 +189,13 @@ a:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; border-rad
 .error:empty { display: none; }
 .sim { padding: 12px 14px; border-radius: 14px; background: #fff2c9; font-size: 15px; }
 .plain:disabled { opacity: .55; }
+
+/* valor da entrada e nível */
+.entries.four { grid-template-columns: repeat(4, 1fr); }
+.level { display: grid; gap: 8px; }
+.level > b { font-size: 18px; }
+.level ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.level li { padding: 8px 4px; border-top: 5px solid #c3d3ef; font-size: 13px; line-height: 1.25; text-align: center; }
+.level li b { display: block; font-size: 14px; }
+.level li[aria-current] { border-color: var(--blue); background: var(--sky); }
+.error a { color: inherit; }

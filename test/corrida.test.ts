@@ -6,8 +6,8 @@ const full = (seed: string) => { const r = newRun(seed); while (!r.dead && r.tic
 
 describe('corrida', () => {
   it('toda pista pode ser vencida até o fim', () => {
-    for (let n = 0; n < 200; n++) {
-      const r = full(`pista-${n}`);
+    for (let n = 0; n < 240; n++) {
+      const r = full(`pista-${n}.${(n % 4) + 1}`);
       expect(r.dead, `pista-${n} em z=${r.z}`).toBe(false);
       expect(r.coins).toBeGreaterThan(300);
     }

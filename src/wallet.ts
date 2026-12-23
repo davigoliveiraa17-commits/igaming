@@ -4,7 +4,11 @@ export const START = 200; // saldo de quem abre pela primeira vez
 export const DEPOSIT_MIN = 200;
 export const WITHDRAW_MIN = 1000;
 export const DEPOSITS = [200, 500, 1000];
-export const ENTRIES = [50, 100, 200];
+export const ENTRY_MIN = 50;
+export const ENTRIES = [100, 200, 500, 1000]; // sugestões; a pessoa pode digitar outro valor
+/** Faixas fixas e iguais para todos: até quanto de entrada vale cada nível. */
+export const LEVEL_MAX = [200, 500, 1000, Infinity];
+export const levelFor = (entry: number) => LEVEL_MAX.findIndex((max) => entry <= max) + 1;
 
 /** Metas iguais para todo mundo. `percent` é quanto da entrada volta ao bater a meta. */
 export interface Goal { points: number; percent: number }
@@ -12,7 +16,7 @@ export const prizeFor = (entry: number, goal: Goal) => Math.floor((entry * goal.
 
 /** Quanto a casa paga ao fim da partida. */
 export function settle(entry: number, goal: Goal, score: number): number {
-  if (!ENTRIES.includes(entry)) throw new Error('entrada inválida');
+  if (!Number.isSafeInteger(entry) || entry < ENTRY_MIN) throw new Error('entrada inválida');
   return score >= goal.points ? prizeFor(entry, goal) : 0;
 }
 

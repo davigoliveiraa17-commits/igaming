@@ -67,6 +67,7 @@ export const sfx = {
   lane: () => { air(0, 0.13, 0.17, 700, 2800); fx(330, 0, 0.07, 'sine', 0.07, 450); },
   power: () => [523, 659, 784, 1047].forEach((f, i) => fx(f, i * 0.06, 0.2, 'triangle', 0.15)),
   mark: () => [784, 1175].forEach((f, i) => fx(f, i * 0.09, 0.3, 'triangle', 0.14)),
+  level: () => [392, 523, 698].forEach((f, i) => fx(f, i * 0.07, 0.22, 'triangle', 0.13)),
   crash: () => { fx(170, 0, 0.4, 'sawtooth', 0.18, 40); air(0, 0.3, 0.4, 900, 120, 'lowpass'); },
   // pinguim
   stretch: (power: number) => fx(140 + power * 2.4, 0, 0.07, 'triangle', 0.13, 170 + power * 2.6),

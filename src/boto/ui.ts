@@ -48,6 +48,7 @@ export const mountBoto: Mount = (host, match) => {
     song: 'boto', label: 'Boto soprando bolhas coloridas para o alto do rio', unit: 'bolhas', maxTicks: MAX_TICKS,
     tick: () => r.tick, count: () => r.count, dead: () => r.dead,
     pace: () => 1 + (r.tick / MAX_TICKS) * 0.12,
+    phase: () => 1 + Math.floor(r.tick / 3000),
     save: () => ({ inputs: r.inputs, tick: r.tick }),
     // As bolhas que valem são as da partida refeita, como um servidor faria.
     score: () => replayRiver(match.seed, r.inputs, r.tick)?.count ?? 0,

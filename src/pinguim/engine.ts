@@ -1,5 +1,5 @@
 // Regras do pinguim, em passos fixos de 1/60 s. Sem DOM e sem relógio, como na corrida.
-import { hash } from '../hash.ts';
+import { hash, levelOf } from '../hash.ts';
 
 export const TPS = 60;
 export const MAX_TICKS = 120 * TPS;
@@ -30,9 +30,10 @@ export function rowAt(seed: string, n: number): Row {
   }
   while (rows.length <= n) {
     const i = rows.length, key = `${seed}:gelo:${i}`, from = rows[i - 1]?.safe ?? 2;
+    const hard = Math.min(34, Math.floor(i / 4) + (levelOf(seed) - 1) * 7); // mais blocos ao longo da descida e por nível
     const safe = Math.max(0, Math.min(4, from + (hash(`${key}:passo`) % 5) - 2));
     const kind: Kind = i % 6 === 4 ? 'crack' : 'blocks';
-    const blocks = SLOTS.map((_, s) => kind === 'blocks' && s !== safe && hash(`${key}:${s}`) % 100 < 62);
+    const blocks = SLOTS.map((_, s) => kind === 'blocks' && s !== safe && hash(`${key}:${s}`) % 100 < 58 + hard);
     rows.push({ z: FIRST_ROW + i * ROW_GAP, kind, safe, from, blocks });
   }
   return rows[n];
@@ -46,8 +47,9 @@ export function fishAt(row: Row, k: number): { x: number; y: number; z: number }
 /** De 10 em 10 fileiras há um turbo que quebra blocos de gelo, igual para todo mundo. */
 export const hasTurbo = (n: number) => n % 10 === 7;
 
-export const speed = (tick: number, power: number) =>
-  Math.min(25, 12 + (tick / TPS) * 0.14) + 0.06 * power * Math.max(0, 1 - tick / (3 * TPS));
+/** Metros por segundo. Depende só do nível, do tempo e do lançamento. */
+export const speed = (tick: number, power: number, level: number) =>
+  Math.min(26, 10.5 + level * 1.5 + (tick / TPS) * 0.14) + 0.06 * power * Math.max(0, 1 - tick / (3 * TPS));
 
 export const newSlide = (seed: string, power = 0): Slide => ({
   seed, power, tick: 0, z: 0, x: 0, vx: 0, aim: 0, y: 0, vy: 0, turbo: 0, fish: 0, taken: [], dead: false, steers: [],
@@ -58,7 +60,7 @@ export function step(s: Slide, aim?: number): void {
   if (s.dead || s.tick >= MAX_TICKS) return;
   if (aim !== undefined && aim !== s.aim) { s.aim = aim; s.steers.push({ tick: s.tick, x: aim }); }
   const from = s.z;
-  s.z += speed(s.tick, s.power) / TPS;
+  s.z += speed(s.tick, s.power, levelOf(s.seed)) / TPS;
   s.tick++;
   // No gelo o corpo persegue o dedo com um pouco de escorregão.
   s.vx += ((s.aim / 100 - s.x) * 95 - s.vx * 15) / TPS;

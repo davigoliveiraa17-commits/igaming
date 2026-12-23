@@ -1,6 +1,6 @@
 // Regras do jogo de bolhas, em passos fixos de 1/60 s. Sem DOM e sem relógio, como nos outros jogos.
 // Medidas em bolhas: o rio tem 10 de largura e o y cresce para baixo, a partir da superfície.
-import { hash } from '../hash.ts';
+import { hash, levelOf } from '../hash.ts';
 
 export const TPS = 60;
 export const MAX_TICKS = 120 * TPS;
@@ -9,7 +9,8 @@ export const ROW_H = Math.sqrt(3) / 2;
 export const COLORS = 5;
 export const LINE = 12; // a partida acaba se uma bolha parar nesta fileira
 export const SHOOT = { x: WIDTH / 2, y: 13 };
-export const MISSES = 4; // sopros sem estourar que fazem descer uma fileira
+/** Sopros sem estourar que fazem descer uma fileira. Diminui a cada 50 s e nos níveis altos. */
+export const missLimit = (seed: string, tick: number) => Math.max(2, (levelOf(seed) < 3 ? 4 : 3) - Math.floor(tick / (50 * TPS)));
 const START_ROWS = 7, MIN_ROWS = 6, SPEED = 0.15, SUBSTEPS = 3, REACH = 0.86;
 
 export interface Cell { row: number; col: number }
@@ -33,9 +34,11 @@ export const bubbles = (r: River): Bubble[] => [...r.cells].map(([k, color]) => 
 
 const rowColors = (seed: string, row: number) => {
   const list: number[] = [];
+  // Os grupinhos da mesma cor ficam mais raros ao longo da partida e por nível.
+  const alike = Math.max(18, 48 - Math.max(0, Math.floor(row / 2)) - (levelOf(seed) - 1) * 7);
   for (let c = 0; c < colsIn(row); c++) {
     const h = hash(`${seed}:rio:${row}:${c}`);
-    list.push(c && h % 100 < 45 ? list[c - 1] : ((h >>> 8) % COLORS) + 1); // grupinhos da mesma cor
+    list.push(c && h % 100 < alike ? list[c - 1] : ((h >>> 8) % COLORS) + 1);
   }
   return list;
 };
@@ -123,7 +126,7 @@ function land(r: River, b: Ball) {
   for (const c of fallen) r.cells.delete(key(c.row, c.col));
   r.count += popped.length + fallen.length;
   if (popped.length) r.streak++; else { r.streak = 0; r.misses++; }
-  if (r.misses >= MISSES) { r.misses = 0; addRow(r); }
+  if (r.misses >= missLimit(r.seed, r.tick)) { r.misses = 0; addRow(r); }
   const lowest = () => Math.min(r.top + 1, ...bubbles(r).map((c) => c.row));
   while (r.top - lowest() + 1 < MIN_ROWS) addRow(r); // nunca faltam bolhas
   r.dead = r.top - lowest() >= LINE;

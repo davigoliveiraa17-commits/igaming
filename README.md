@@ -28,7 +28,8 @@ npm run build   # gera dist/index.html
 
 - **Créditos fictícios.** Depósito e saque são simulados. O saque tem o campo da chave Pix, mas a chave não é guardada nem enviada. Dinheiro real depende de parecer jurídico.
 - O jogador paga a entrada, escolhe a meta e recebe o prêmio se bater em 2 minutos. A casa paga o prêmio.
-- As peças e a pista são sorteadas por um código criado antes da partida. O jogo não muda conforme a pessoa, o saldo ou o valor da entrada.
+- As peças e a pista são sorteadas por um código criado antes da partida. O jogo não muda conforme a pessoa, o saldo ou o histórico.
+- O valor da entrada define o nível, em faixas fixas e iguais para todos (`LEVEL_MAX` em `src/wallet.ts`). O nível aparece antes de pagar, faz parte do código da partida e tem treino grátis igual. A dificuldade também sobe durante a partida.
 - As regras são iguais em todas as contas: não existe conta com jogo mais fácil.
 - Nome, personagens, arte e sons próprios: nada copiado de jogos existentes.
 - Só a meta batida é comemorada. Derrota não parece vitória, não há "quase ganhou" e nada pressiona a pessoa a jogar de novo.

@@ -1,7 +1,7 @@
 // Regras do jogo de blocos. Sem DOM e sem relógio próprio: o mesmo código pode
 // rodar no servidor para refazer a partida e conferir a pontuação.
 
-import { hash } from '../hash.ts';
+import { hash, levelOf } from '../hash.ts';
 
 export const SIZE = 8;
 export const HAND = 3;
@@ -30,10 +30,15 @@ export const SHAPES: Shape[] = PATTERNS.map((p, i) => ({
     [...line].flatMap((ch, c) => (ch === '1' ? [[r, c] as [number, number]] : []))),
 }));
 
+const BIG = SHAPES.filter((s) => s.cells.length > 4);
+/** Chance de uma peça vir do grupo das grandes, em %. Sobe a cada rodada e a cada nível. */
+export const bigChance = (level: number, round: number) => Math.min(60, (level - 1) * 12 + round);
 /** As peças dependem só do código da partida e da rodada, nunca de como a pessoa joga. */
 export function handFor(seed: string, round: number): Shape[] {
-  return Array.from({ length: HAND }, (_, slot) =>
-    SHAPES[hash(`${seed}:${round}:${slot}`) % SHAPES.length]);
+  return Array.from({ length: HAND }, (_, slot) => {
+    const h = hash(`${seed}:${round}:${slot}`), big = hash(`${seed}:${round}:${slot}:grande`) % 100 < bigChance(levelOf(seed), round);
+    return big ? BIG[h % BIG.length] : SHAPES[h % SHAPES.length];
+  });
 }
 
 export function newGame(seed: string): Game {

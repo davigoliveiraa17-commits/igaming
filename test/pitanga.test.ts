@@ -4,8 +4,8 @@ import { FLOOR_GAP, MAX_TICKS, SEGS, floorAt, frontSeg, newFall, replayFall, ste
 
 describe('pitanga', () => {
   it('toda torre pode ser vencida até o fim', () => {
-    for (let n = 0; n < 150; n++) {
-      const f = fallGame(`torre-${n}`, fallBot(), MAX_TICKS);
+    for (let n = 0; n < 200; n++) {
+      const f = fallGame(`torre-${n}.${(n % 4) + 1}`, fallBot(), MAX_TICKS);
       expect(f.dead, `torre-${n} no andar ${f.next}`).toBe(false);
       expect(f.passed).toBeGreaterThan(130);
     }
@@ -13,7 +13,7 @@ describe('pitanga', () => {
   it('nunca há espinho embaixo do vão de cima, e ficar parado nunca mata', () => {
     for (let n = 0; n < 60; n++) {
       for (let i = 1; i < 200; i++) {
-        const up = floorAt(`x${n}`, i - 1), here = floorAt(`x${n}`, i);
+        const up = floorAt(`x${n}.${(n % 4) + 1}`, i - 1), here = floorAt(`x${n}.${(n % 4) + 1}`, i);
         expect(here.segs.filter((g) => g === 'gap')).toHaveLength(here.width);
         for (let s = 0; s < SEGS; s++) if (up.segs[s] === 'gap') expect(here.segs[s]).not.toBe('thorn');
       }
