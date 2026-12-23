@@ -1,30 +1,30 @@
 import './style.css';
 import { MATCH_MS, SIZE, canPlace, fullLines, hasMove, newGame, play, replay, type Game, type Shape } from './engine';
-import { DEPOSIT_LIMIT, ENTRIES, brl, settle, type Settlement } from './wallet';
+import { DEPOSIT_LIMIT, ENTRIES, GOALS, brl, prizeFor, settle } from './wallet';
 
-type Phase = 'home' | 'ready' | 'play' | 'result';
+type Phase = 'home' | 'play' | 'result';
 interface State {
   phase: Phase;
-  mode: 'duel' | 'practice';
+  paid: boolean; // false = treino
   entry: number;
-  wallets: [number, number];
-  player: 0 | 1;
+  goal: number; // posição em GOALS
+  balance: number;
   seed: string;
   game: Game | null;
   elapsed: number;
-  scores: number[];
-  settlement: Settlement | null;
+  score: number;
+  payout: number;
 }
 declare global {
   interface Window { claude?: { hot?: { data?: unknown; snapshot?(f: () => unknown): void; ready?(f: (d: unknown) => void): void } } }
 }
 
-const KEY = 'ladrilho.v1';
+const KEY = 'ladrilho.v2';
 const $app = document.getElementById('app')!;
 const $live = document.getElementById('live')!;
 const fresh = (): State => ({
-  phase: 'home', mode: 'duel', entry: 100, wallets: [DEPOSIT_LIMIT, DEPOSIT_LIMIT],
-  player: 0, seed: '', game: null, elapsed: 0, scores: [], settlement: null,
+  phase: 'home', paid: true, entry: 100, goal: 0, balance: DEPOSIT_LIMIT,
+  seed: '', game: null, elapsed: 0, score: 0, payout: 0,
 });
 let s: State = fresh();
 let tick = 0;
@@ -33,12 +33,13 @@ let selected: number | null = null;
 let cellPx = 40;
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ wallets: s.wallets, entry: s.entry })); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ balance: s.balance, entry: s.entry, goal: s.goal })); } catch { /* sem armazenamento */ }
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (Array.isArray(d?.wallets) && d.wallets.length === 2 && d.wallets.every((n: unknown) => Number.isInteger(n) && (n as number) >= 0)) s.wallets = d.wallets;
+    if (Number.isInteger(d?.balance) && d.balance >= 0) s.balance = d.balance;
+    if (GOALS[d?.goal]) s.goal = d.goal;
     if (ENTRIES.includes(d?.entry)) s.entry = d.entry;
   } catch { /* começa do zero */ }
 }
@@ -58,53 +59,44 @@ const on = (id: string, fn: () => void) => document.getElementById(id)?.addEvent
 // ---------- telas ----------
 function render() {
   cancelAnimationFrame(tick);
-  ({ home, ready, play: playing, result })[s.phase]();
+  ({ home, play: playing, result })[s.phase]();
 }
 
 function home() {
   const art = '1100223311042233500422065554400615544666';
-  const poor = s.wallets.some((w) => w < s.entry);
-  const example = settle(s.entry, [1, 0]);
+  const goal = GOALS[s.goal];
   $app.innerHTML = `
-    <h1>Ladrilho</h1>
+    <div class="row"><h1>Ladrilho</h1><div class="stat">Saldo fictício<b>${brl(s.balance)}</b></div></div>
     <div class="hero" aria-hidden="true">${[...art].map((c) => `<i${c === '0' ? '' : ` class="tile t${c}"`}></i>`).join('')}</div>
     <section class="panel">
-      <p>Encaixe as peças e complete linhas. Os dois jogam com as mesmas peças, 2 minutos cada. Quem pontuar mais leva.</p>
+      <p>Encaixe as peças e complete linhas. Bata a meta em 2 minutos e receba o prêmio. Se não bater, perde a entrada.</p>
       <div class="entries" role="group" aria-label="Valor da entrada">${ENTRIES.map((e) =>
         `<button data-e="${e}" aria-pressed="${e === s.entry}">${brl(e)}</button>`).join('')}</div>
-      <dl>
-        <div><dt>Prêmio de quem vencer</dt><dd>${brl(example.pot - example.fee)}</dd></div>
-        <div><dt>Taxa da plataforma</dt><dd>${brl(example.fee)}</dd></div>
-        <div><dt>Saldo do jogador 1</dt><dd>${brl(s.wallets[0])}</dd></div>
-        <div><dt>Saldo do jogador 2</dt><dd>${brl(s.wallets[1])}</dd></div>
-      </dl>
-      <button class="big" id="duel" ${poor ? 'disabled' : ''}>Começar duelo</button>
-      ${s.wallets.some((w) => w < DEPOSIT_LIMIT) ? `<button class="plain" id="fill">Completar saldos até ${brl(DEPOSIT_LIMIT)}</button>` : ''}
-      <button class="plain" id="practice">Treinar sem entrada</button>
-      <p class="small">Protótipo com créditos fictícios. Nenhum valor é cobrado ou pago.</p>
+      <div class="entries" role="group" aria-label="Meta de pontos">${GOALS.map((g, i) =>
+        `<button data-g="${i}" aria-pressed="${i === s.goal}">${g.points} pontos<small>recebe ${brl(prizeFor(s.entry, g))}</small></button>`).join('')}</div>
+      <button class="big" id="go" ${s.balance < s.entry ? 'disabled' : ''}>${s.balance < s.entry ? 'Saldo insuficiente' : `Jogar por ${goal.points} pontos`}</button>
+      <div class="two"><button class="plain" id="practice">Treinar grátis</button>
+      <button class="plain" id="deposit">Depositar ${brl(DEPOSIT_LIMIT)}</button></div>
+      <p class="small">Protótipo com créditos fictícios. Nenhum valor é cobrado ou pago. O treino usa as mesmas regras e a mesma dificuldade.</p>
     </section>`;
   document.querySelectorAll<HTMLButtonElement>('[data-e]').forEach((b) =>
     b.addEventListener('click', () => { s.entry = Number(b.dataset.e); save(); render(); }));
-  on('fill', () => { s.wallets = s.wallets.map((w) => Math.max(w, DEPOSIT_LIMIT)) as [number, number]; save(); render(); });
-  on('duel', () => {
-    s.wallets = [s.wallets[0] - s.entry, s.wallets[1] - s.entry];
-    save();
-    Object.assign(s, { mode: 'duel', seed: newSeed(), player: 0, scores: [], settlement: null, phase: 'ready' });
-    render();
-  });
-  on('practice', () => {
-    Object.assign(s, { mode: 'practice', seed: newSeed(), player: 0, scores: [], settlement: null });
-    start();
-  });
+  document.querySelectorAll<HTMLButtonElement>('[data-g]').forEach((b) =>
+    b.addEventListener('click', () => { s.goal = Number(b.dataset.g); save(); render(); }));
+  on('deposit', () => { s.balance += DEPOSIT_LIMIT; save(); render(); });
+  on('go', () => begin(true));
+  on('practice', () => begin(false));
 }
 
-function ready() {
-  $app.innerHTML = `<section class="panel">
-    <h2>${s.player === 0 ? 'Jogador 1, sua vez' : 'Passe o celular para o jogador 2'}</h2>
-    <p>${s.player === 0 ? 'O relógio começa quando você tocar no botão.'
-      : 'As peças serão as mesmas, na mesma ordem. A pontuação do jogador 1 aparece só no final.'}</p>
-    <button class="big" id="go">Estou pronto</button></section>`;
-  on('go', start);
+function begin(paid: boolean) {
+  if (paid) {
+    if (s.balance < s.entry) return;
+    s.balance -= s.entry;
+    save();
+  }
+  s.paid = paid;
+  s.seed = newSeed();
+  start();
 }
 
 function start() {
@@ -119,7 +111,7 @@ function start() {
 function playing() {
   const g = s.game!;
   $app.innerHTML = `
-    <div class="row"><div class="stat">Pontos<b id="score">${g.score}</b></div>
+    <div class="row"><div class="stat">Meta ${GOALS[s.goal].points}<b id="score">${g.score}</b></div>
       <button class="ghost" id="quit">Encerrar</button>
       <div class="stat" id="clock">Tempo<b id="time"></b></div></div>
     <div class="bar"><i id="bar"></i></div>
@@ -175,7 +167,7 @@ function place(slot: number, row: number, col: number): boolean {
   selected = null;
   paint(done.cleared);
   $live.textContent = `${done.gained} pontos. Total ${done.game.score}.`;
-  if (!hasMove(s.game)) finish();
+  if (s.game.score >= GOALS[s.goal].points || !hasMove(s.game)) finish();
   return true;
 }
 
@@ -254,37 +246,31 @@ function finish() {
   cancelAnimationFrame(tick);
   document.querySelectorAll('.drag').forEach((d) => d.remove());
   // A pontuação que vale é a refeita a partir das jogadas, como um servidor faria.
-  s.scores.push(replay(s.seed, s.game!.moves)?.score ?? 0);
-  if (s.mode === 'duel' && s.player === 0) {
-    s.player = 1;
-    s.phase = 'ready';
-  } else {
-    if (s.mode === 'duel') {
-      s.settlement = settle(s.entry, [s.scores[0], s.scores[1]]);
-      s.wallets = [s.wallets[0] + s.settlement.payouts[0], s.wallets[1] + s.settlement.payouts[1]];
-      save();
-    }
-    s.phase = 'result';
-  }
+  s.score = replay(s.seed, s.game!.moves)?.score ?? 0;
+  s.payout = s.paid ? settle(s.entry, GOALS[s.goal], s.score) : 0;
+  s.balance += s.payout;
+  save();
+  s.phase = 'result';
   render();
 }
 
 function result() {
-  const r = s.settlement;
-  $app.innerHTML = r ? `<section class="panel">
-      <h2>${r.winner === null ? 'Empate' : `Jogador ${r.winner + 1} venceu`}</h2>
-      <div class="score">${s.scores.map((n, i) => `<div class="${r.winner === i ? 'win' : ''}">Jogador ${i + 1}<b>${n}</b></div>`).join('')}</div>
-      <dl>
-        <div><dt>Entradas somadas</dt><dd>${brl(r.pot)}</dd></div>
-        <div><dt>Taxa da plataforma</dt><dd>${brl(r.fee)}</dd></div>
-        <div><dt>${r.winner === null ? 'Devolvido a cada um' : 'Prêmio'}</dt><dd>${brl(Math.max(...r.payouts))}</dd></div>
-      </dl>
+  const goal = GOALS[s.goal];
+  const won = s.score >= goal.points;
+  const short = s.balance < s.entry;
+  $app.innerHTML = `<section class="panel">
+      <h2>${won ? 'Meta batida' : 'Não bateu a meta'}</h2>
+      <div class="score"><div class="${won ? 'win' : ''}">Seus pontos<b>${s.score}</b></div><div>Meta<b>${goal.points}</b></div></div>
+      ${s.paid ? `<dl>
+        <div><dt>Entrada paga</dt><dd>${brl(s.entry)}</dd></div>
+        <div><dt>Prêmio recebido</dt><dd>${brl(s.payout)}</dd></div>
+        <div><dt>Saldo fictício</dt><dd>${brl(s.balance)}</dd></div>
+      </dl>` : '<p>Treino: nada foi cobrado.</p>'}
       <button class="big" id="home">Voltar ao início</button>
-      <p class="small">Código das peças: ${s.seed}. Créditos fictícios.</p></section>`
-    : `<section class="panel"><h2>Fim do treino</h2><div class="score" style="grid-template-columns:1fr"><div class="win">Pontos<b>${s.scores[0]}</b></div></div>
-      <button class="big" id="again">Treinar de novo</button><button class="plain" id="home">Voltar ao início</button></section>`;
+      <button class="plain" id="again" ${s.paid && short ? 'disabled' : ''}>${s.paid ? `Jogar de novo por ${brl(s.entry)}` : 'Treinar de novo'}</button>
+      <p class="small">Código das peças: ${s.seed}. Créditos fictícios.</p></section>`;
   on('home', () => { s.phase = 'home'; render(); });
-  on('again', () => { s.seed = newSeed(); s.scores = []; start(); });
+  on('again', () => begin(s.paid));
 }
 
 addEventListener('resize', () => {
@@ -295,7 +281,7 @@ addEventListener('resize', () => {
 // ---------- início ----------
 function boot(data: unknown) {
   load();
-  if (data && typeof data === 'object' && 'phase' in data) s = { ...fresh(), ...(data as State) };
+  if (data && typeof data === 'object' && 'phase' in data && 'balance' in data) s = { ...fresh(), ...(data as State) };
   since = performance.now();
   render();
 }

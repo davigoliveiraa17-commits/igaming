@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "simular": "node scripts/simular.ts"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

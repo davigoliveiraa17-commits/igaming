@@ -62,3 +62,8 @@ dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .score b { display: block; font-size: 44px; line-height: 1; font-weight: 800; }
 @media (max-height: 640px) { .slot { height: 80px; } }
 @media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+.entries small { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two .plain { padding: 6px; }
+.entries button { padding: 6px 4px; line-height: 1.25; }
+h1 + .stat b { font-size: 26px; }
