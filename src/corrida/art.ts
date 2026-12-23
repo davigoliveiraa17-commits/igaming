@@ -1,10 +1,9 @@
 // Desenho da corrida em canvas 2D com perspectiva. Só lê o estado, nunca muda as regras.
+import type { Spark } from '../arcade';
 import { COINS, FIRST_ROW, ROW_GAP, coinAt, hasMagnet, magnetZ, rowAt, type Run } from './engine';
 
 const LANE = 2.1; // largura da faixa em metros
 const VIEW = 95;
-
-export interface Spark { x: number; y: number; z: number; vx: number; vy: number; life: number; color: string }
 
 export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, run: Run, ahead: number, time: number, sparks: Spark[] = [], rush = 0) {
   const z0 = run.z + ahead;

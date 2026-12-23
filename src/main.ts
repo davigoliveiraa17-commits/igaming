@@ -4,16 +4,21 @@ import { GAMES, type GameInfo, type Session } from './catalog';
 import { draw } from './corrida/art';
 import { newRun } from './corrida/engine';
 import { mountCorrida } from './corrida/ui';
+import { KIND_LABEL, add, balanceOf, matchResult, valid, type Entry, type Kind } from './ledger';
+import { drawSlide } from './pinguim/art';
+import { newSlide } from './pinguim/engine';
+import { mountPinguim } from './pinguim/ui';
 import { bindSoundButtons, sfx, soundButtons, startMusic, stopMusic, unlockSound } from './sound';
 import { DEPOSIT_LIMIT, ENTRIES, brl, prizeFor, settle } from './wallet';
 
+type GameId = GameInfo['id'];
 interface State {
-  phase: 'home' | 'play' | 'result';
-  game: GameInfo['id'];
+  phase: 'menu' | 'play' | 'result';
+  game: GameId;
   paid: boolean; // false = treino
   entry: number;
   goal: number; // posição na lista de metas do jogo
-  balance: number;
+  ledger: Entry[];
   seed: string;
   score: number;
   payout: number;
@@ -22,96 +27,214 @@ declare global {
   interface Window { claude?: { hot?: { data?: unknown; snapshot?(f: () => unknown): void; ready?(f: (d: unknown) => void): void } } }
 }
 
-const KEY = 'ladrilho.v2';
-const MOUNT = { blocos: mountBlocos, corrida: mountCorrida };
+const KEY = 'fliperama.v3', OLD_KEY = 'ladrilho.v2';
+const MOUNT = { blocos: mountBlocos, corrida: mountCorrida, pinguim: mountPinguim };
 const $app = document.getElementById('app')!;
 const $live = document.getElementById('live')!;
-const s: State = { phase: 'home', game: 'corrida', paid: true, entry: 100, goal: 0, balance: DEPOSIT_LIMIT, seed: '', score: 0, payout: 0 };
+const opening = (amount: number): Entry[] => [{ at: Date.now(), kind: 'inicial', amount }];
+const s: State = { phase: 'menu', game: 'pinguim', paid: true, entry: 100, goal: 0, ledger: opening(DEPOSIT_LIMIT), seed: '', score: 0, payout: 0 };
 let session: Session | null = null;
+let filter: 'tudo' | 'partidas' | 'deposito' | 'saque' = 'tudo';
+let genre = 'Todos';
+let amount = { deposito: DEPOSIT_LIMIT, saque: 0 };
+let notice = '';
 
-const info = () => GAMES.find((g) => g.id === s.game)!;
+const info = (id: GameId = s.game) => GAMES.find((g) => g.id === id)!;
 const goal = () => info().goals[s.goal];
-const on = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener('click', fn);
+const balance = () => balanceOf(s.ledger);
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const newSeed = () => {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return [...crypto.getRandomValues(new Uint8Array(8))].map((n) => a[n % 32]).join('');
 };
-
+function post(kind: Kind, value: number, note?: string): boolean {
+  const next = add(s.ledger, kind, value, Date.now(), note);
+  if (!next) return false;
+  s.ledger = next;
+  save();
+  return true;
+}
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ balance: s.balance, entry: s.entry, goal: s.goal, game: s.game })); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ledger: s.ledger, entry: s.entry })); } catch { /* sem armazenamento */ }
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (Number.isInteger(d?.balance) && d.balance >= 0) s.balance = d.balance;
-    if (GAMES.some((g) => g.id === d?.game)) s.game = d.game;
-    if (goal() && info().goals[d?.goal]) s.goal = d.goal;
+    if (valid(d?.ledger)) s.ledger = d.ledger;
+    else { // traz o saldo da versão anterior
+      const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null');
+      if (Number.isInteger(old?.balance) && old.balance >= 0) s.ledger = opening(old.balance);
+    }
     if (ENTRIES.includes(d?.entry)) s.entry = d.entry;
   } catch { /* começa do zero */ }
 }
 
+// ---------- navegação ----------
+const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PAGES = [
+  { id: 'inicio', name: 'Início', icon: icon('M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10') },
+  { id: 'jogos', name: 'Jogos', icon: icon('M7 8h10a5 5 0 0 1 5 6c-.4 3-3.500 4-5 2l-1-1H8l-1 1c-1.500 2-4.600 1-5-2a5 5 0 0 1 5-6ZM7 10.500v3M5.500 12h3M16 11h.01M18 13h.01') },
+  { id: 'deposito', name: 'Depósito', icon: icon('M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4') },
+  { id: 'saque', name: 'Saque', icon: icon('M12 14V3M8 7l4-4 4 4M4 16v4h16v-4') },
+  { id: 'extrato', name: 'Extrato', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6') },
+];
+type View = { page: string; game?: GameId };
+function view(): View {
+  const h = location.hash.slice(1);
+  const g = GAMES.find((x) => h === `jogo-${x.id}`);
+  if (g) return { page: 'jogo', game: g.id };
+  return { page: PAGES.some((p) => p.id === h) ? h : 'inicio' };
+}
+const links = (current: string) => PAGES.map((p) =>
+  `<a href="#${p.id}"${p.id === current ? ' aria-current="page"' : ''}>${p.icon}<span>${p.name}</span></a>`).join('');
+
 function render(saved?: unknown) {
   session?.stop();
-  stopMusic();
   session = null;
-  document.body.className = `${s.game} ${s.phase}`;
-  if (s.phase === 'home') home();
+  stopMusic();
+  document.body.className = `${s.phase} ${s.game}`;
+  if (s.phase === 'menu') menu();
   else if (s.phase === 'result') result();
   else {
     startMusic(s.game);
-    session = MOUNT[s.game]($app, {
-      seed: s.seed, goal: goal().points, saved,
-      say: (text) => { $live.textContent = text; },
-      onEnd,
-    });
+    session = MOUNT[s.game]($app, { seed: s.seed, goal: goal().points, saved, say: (text) => { $live.textContent = text; }, onEnd });
   }
 }
 
-function home() {
-  const tiles = '1100223311042233500422065554400615544666';
-  const poor = s.balance < s.entry;
+function menu() {
+  const v = view(), current = v.page === 'jogo' ? 'jogos' : v.page;
+  const body = { inicio: homePage, jogos: gamesPage, jogo: gamePage, deposito: () => moneyPage('deposito'), saque: () => moneyPage('saque'), extrato: statementPage }[v.page]!;
+  if (v.game && v.game !== s.game) { s.game = v.game; s.goal = 0; }
   $app.innerHTML = `
-    <div class="row"><h1>Fliperama</h1><div class="stat">Saldo fictício<b>${brl(s.balance)}</b></div></div>
-    <div class="games" role="group" aria-label="Jogo">${GAMES.map((g) => `<button data-game="${g.id}" aria-pressed="${g.id === s.game}">
-      ${g.id === 'corrida' ? '<canvas id="cover-art"></canvas>' : `<span class="hero">${[...tiles].map((c) => `<i${c === '0' ? '' : ` class="tile t${c}"`}></i>`).join('')}</span>`}
-      <b>${g.name}</b></button>`).join('')}</div>
-    <section class="panel">
-      <p>${info().how}</p>
-      <div class="entries" role="group" aria-label="Valor da entrada">${ENTRIES.map((e) =>
-        `<button data-e="${e}" aria-pressed="${e === s.entry}">${brl(e)}</button>`).join('')}</div>
-      <div class="entries" role="group" aria-label="Meta">${info().goals.map((g, i) =>
-        `<button data-g="${i}" aria-pressed="${i === s.goal}">${g.points} ${info().unit}<small>recebe ${brl(prizeFor(s.entry, g))}</small></button>`).join('')}</div>
-      <button class="big" id="go" ${poor ? 'disabled' : ''}>${poor ? 'Saldo insuficiente' : `Jogar por ${goal().points} ${info().unit}`}</button>
-      <div class="two"><button class="plain" id="practice">Treinar grátis</button>
-      <button class="plain" id="deposit">Depositar ${brl(DEPOSIT_LIMIT)}</button></div>
-      ${soundButtons()}
-      <p class="small">Se não bater a meta, perde a entrada. Protótipo com créditos fictícios: nenhum valor é cobrado ou pago. O treino tem a mesma dificuldade.</p>
-    </section>`;
+    <header class="top"><div class="wrap">
+      <a class="brand" href="#inicio">Fliperama</a>
+      <nav class="links" aria-label="Seções">${links(current)}</nav>
+      <a class="money" href="#extrato"><small>Saldo fictício</small><b>${brl(balance())}</b></a>
+      <a class="add" href="#deposito">Depositar</a>
+    </div></header>
+    <div class="page wrap">${body()}
+      <p class="foot">Protótipo com créditos fictícios. Nenhum valor é cobrado, pago ou enviado. As regras e a dificuldade são iguais para todos, inclusive no treino.</p></div>
+    <nav class="tabs" aria-label="Seções">${links(current)}</nav>`;
+  notice = '';
+  paintCovers();
+  bindMenu();
+}
+
+// ---------- capas ----------
+const TILES = '1100223311042233500422065554400615544666';
+const cover = (id: GameId) => (id === 'blocos'
+  ? `<span class="art hero">${[...TILES].map((c) => `<i${c === '0' ? '' : ` class="tile t${c}"`}></i>`).join('')}</span>`
+  : `<canvas class="art" data-art="${id}"></canvas>`);
+function paintCovers() {
+  document.querySelectorAll<HTMLCanvasElement>('[data-art]').forEach((c) => {
+    const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    c.width = r.width * d; c.height = r.height * d;
+    const ctx = c.getContext('2d')!;
+    ctx.scale(d, d);
+    if (c.dataset.art === 'corrida') draw(ctx, r.width, r.height, { ...newRun('CAPA'), z: 26 }, 0, 0);
+    else drawSlide(ctx, r.width, r.height, { ...newSlide('CAPA'), z: 34, x: -0.6, vx: -4 }, 0.6);
+  });
+}
+const card = (g: GameInfo) => `<a class="card" href="#jogo-${g.id}">${cover(g.id)}
+  <span class="info"><b>${g.name}</b><small>${g.short}</small><em>Jogar</em></span></a>`;
+
+// ---------- páginas ----------
+function homePage() {
+  const g = GAMES[0], last = s.ledger.filter((e) => e.kind === 'entrada' || e.kind === 'premio').slice(-4).reverse();
+  return `<a class="banner" href="#jogo-${g.id}">${cover(g.id)}<span><small>Jogo novo</small><h1>${g.name}</h1><p>${g.short}</p><em>Jogar agora</em></span></a>
+    <div class="head"><h2>Jogos em destaque</h2><a href="#jogos">Ver todos</a></div>
+    <div class="cards">${GAMES.map(card).join('')}</div>
+    <div class="head"><h2>Suas últimas partidas</h2>${last.length ? '<a href="#extrato">Ver extrato</a>' : ''}</div>
+    <section class="sheet">${last.length ? rows(last) : '<p>Suas partidas aparecem aqui depois que você jogar a primeira.</p>'}</section>`;
+}
+function gamesPage() {
+  const types = ['Todos', ...new Set(GAMES.map((g) => g.type))];
+  return `<div class="head"><h1>Jogos</h1></div>
+    <div class="chips" role="group" aria-label="Tipo de jogo">${types.map((t) => `<button data-genre="${t}" aria-pressed="${t === genre}">${t}</button>`).join('')}</div>
+    <div class="cards">${GAMES.filter((g) => genre === 'Todos' || g.type === genre).map(card).join('')}</div>`;
+}
+function gamePage() {
+  const g = info(view().game), poor = balance() < s.entry;
+  return `<div class="game"><div class="poster">${cover(g.id)}</div><section class="sheet">
+      <h1>${g.name}</h1><p>${g.how}</p>
+      <h2>Entrada</h2>
+      <div class="entries" role="group" aria-label="Valor da entrada">${ENTRIES.map((e) => `<button data-e="${e}" aria-pressed="${e === s.entry}">${brl(e)}</button>`).join('')}</div>
+      <h2>Meta em até 2 minutos</h2>
+      <div class="entries" role="group" aria-label="Meta">${g.goals.map((t, i) =>
+        `<button data-g="${i}" aria-pressed="${i === s.goal}">${t.points} ${g.unit}<small>recebe ${brl(prizeFor(s.entry, t))}</small></button>`).join('')}</div>
+      ${poor ? '<p>Seu saldo não cobre esta entrada. Você pode treinar grátis ou <a href="#deposito">fazer um depósito simulado</a>.</p>' : ''}
+      <button class="big" id="go" ${poor ? 'disabled' : ''}>Jogar por ${brl(s.entry)}</button>
+      <button class="plain" id="practice">Treinar grátis</button>
+      <p class="small">Se não bater a meta, você perde a entrada.</p>
+      ${soundButtons()}</section></div>`;
+}
+function moneyPage(kind: 'deposito' | 'saque') {
+  const out = kind === 'saque', have = balance();
+  const options = out ? [...new Set([50, 100, 200, have])].filter((v) => v > 0 && v <= have) : ENTRIES;
+  if (!options.includes(amount[kind])) amount[kind] = options.at(-1) ?? 0;
+  const past = s.ledger.filter((e) => e.kind === kind).slice(-5).reverse();
+  return `<div class="head"><h1>${out ? 'Saque' : 'Depósito'}</h1></div>
+    ${notice ? `<p class="ok" role="status">${notice}</p>` : ''}
+    <div class="split"><section class="sheet">
+      <h2>${out ? 'Quanto você quer sacar?' : 'Quanto você quer depositar?'}</h2>
+      ${options.length ? `<div class="entries" role="group" aria-label="Valor">${options.map((v) =>
+        `<button data-amount="${v}" aria-pressed="${v === amount[kind]}">${brl(v)}${out && v === have ? '<small>saldo todo</small>' : ''}</button>`).join('')}</div>
+      <button class="big" id="confirm">${out ? 'Simular saque' : 'Simular depósito'} de ${brl(amount[kind])}</button>` : '<p>Você não tem saldo para sacar.</p>'}
+      <p class="small">${out ? 'O valor sai do saldo fictício. Nenhum dinheiro é enviado e não pedimos chave Pix.'
+        : `Limite de ${brl(DEPOSIT_LIMIT)} por depósito. O valor entra na hora no saldo fictício. Não pedimos Pix nem cartão.`}</p>
+    </section><section class="sheet"><h2>${out ? 'Últimos saques' : 'Últimos depósitos'}</h2>
+      ${past.length ? rows(past) : `<p>${out ? 'Nenhum saque ainda.' : 'Nenhum depósito ainda.'}</p>`}</section></div>`;
+}
+function statementPage() {
+  const total = (k: Kind) => balanceOf(s.ledger.filter((e) => e.kind === k)), net = matchResult(s.ledger);
+  const list = s.ledger.filter((e) => filter === 'tudo' || (filter === 'partidas' ? e.kind === 'entrada' || e.kind === 'premio' : e.kind === filter)).reverse();
+  const tabs = [['tudo', 'Tudo'], ['partidas', 'Partidas'], ['deposito', 'Depósitos'], ['saque', 'Saques']];
+  return `<div class="head"><h1>Extrato</h1></div>
+    <dl class="sums"><div><dt>Saldo</dt><dd>${brl(balance())}</dd></div><div><dt>Depósitos</dt><dd>${brl(total('deposito'))}</dd></div>
+      <div><dt>Saques</dt><dd>${brl(Math.abs(total('saque')))}</dd></div><div><dt>Resultado nas partidas</dt><dd>${signed(net)}</dd></div></dl>
+    <div class="chips" role="group" aria-label="Filtro">${tabs.map(([id, name]) => `<button data-filter="${id}" aria-pressed="${id === filter}">${name}</button>`).join('')}</div>
+    <section class="sheet">${list.length ? rows(list) : '<p>Nada por aqui ainda.</p>'}</section>`;
+}
+const signed = (v: number) => (v > 0 ? `+${brl(v)}` : v < 0 ? `−${brl(-v)}` : brl(0));
+const when = (at: number) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const rows = (list: Entry[]) => `<ul class="rows">${list.map((e) =>
+  `<li><span><b>${KIND_LABEL[e.kind]}</b><small>${e.note ? `${esc(e.note)}, ` : ''}${when(e.at)}</small></span><strong class="${e.amount > 0 ? 'in' : ''}">${signed(e.amount)}</strong></li>`).join('')}</ul>`;
+
+// ---------- ações ----------
+const on = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener('click', fn);
+function bindMenu() {
   const pick = (name: string, fn: (v: string) => void) => document.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((b) =>
     b.addEventListener('click', () => {
-      fn(b.dataset[name]!); unlockSound(); sfx.tap(); save(); render();
-      document.querySelector<HTMLElement>(`[data-${name}="${b.dataset[name]}"]`)?.focus({ preventScroll: true });
+      const v = b.dataset[name]!;
+      fn(v); unlockSound(); sfx.tap(); save();
+      const y = scrollY;
+      render();
+      scrollTo(0, y);
+      document.querySelector<HTMLElement>(`[data-${name}="${v}"]`)?.focus({ preventScroll: true });
     }));
-  pick('game', (v) => { s.game = v as GameInfo['id']; });
+  pick('genre', (v) => { genre = v; });
+  pick('filter', (v) => { filter = v as typeof filter; });
   pick('e', (v) => { s.entry = Number(v); });
   pick('g', (v) => { s.goal = Number(v); });
-  on('deposit', () => { s.balance += DEPOSIT_LIMIT; unlockSound(); sfx.tap(); save(); render(); });
-  bindSoundButtons();
+  pick('amount', (v) => { amount[view().page as 'deposito' | 'saque'] = Number(v); });
+  on('confirm', () => {
+    const kind = view().page as 'deposito' | 'saque', value = amount[kind];
+    if (!post(kind, kind === 'saque' ? -value : value)) return;
+    unlockSound(); sfx.tap();
+    notice = kind === 'saque' ? `Saque simulado de ${brl(value)}. Nenhum dinheiro foi enviado.` : `${brl(value)} fictícios entraram no seu saldo.`;
+    render();
+    scrollTo(0, 0);
+  });
   on('go', () => begin(true));
   on('practice', () => begin(false));
-  const c = document.getElementById('cover-art') as HTMLCanvasElement;
-  c.width = 360; c.height = 300;
-  draw(c.getContext('2d')!, 360, 300, { ...newRun('CAPA'), z: 26 }, 0, 0);
+  bindSoundButtons();
 }
 
 function begin(paid: boolean) {
   unlockSound();
-  if (paid) {
-    if (s.balance < s.entry) return;
-    s.balance -= s.entry;
-    save();
-  }
+  if (paid && !post('entrada', -s.entry, info().name)) return;
   Object.assign(s, { paid, seed: newSeed(), phase: 'play' });
+  scrollTo(0, 0);
   render();
 }
 
@@ -119,9 +242,8 @@ function onEnd(score: number) {
   if (s.phase !== 'play') return;
   s.score = score;
   s.payout = s.paid ? settle(s.entry, goal(), score) : 0;
-  s.balance += s.payout;
+  if (s.payout) post('premio', s.payout, info().name);
   s.phase = 'result';
-  save();
   render();
   // Só a meta batida é comemorada; a derrota tem um som neutro.
   if (score >= goal().points) { sfx.win(); confetti(); } else sfx.end();
@@ -138,26 +260,36 @@ function confetti() {
 }
 
 function result() {
-  const g = goal(), won = s.score >= g.points, unit = info().unit;
-  $app.innerHTML = `<section class="panel">
-      <h2>${won ? 'Meta batida' : 'Não bateu a meta'}</h2>
-      <div class="score"><div class="${won ? 'win' : ''}">${unit === 'moedas' ? 'Suas' : 'Seus'} ${unit}<b>${s.score}</b></div><div>Meta<b>${g.points}</b></div></div>
+  const g = goal(), won = s.score >= g.points;
+  $app.innerHTML = `<section class="sheet end">
+      <h1>${won ? 'Meta batida' : 'Não bateu a meta'}</h1>
+      <div class="score"><div class="${won ? 'win' : ''}">${info().yours}<b>${s.score}</b></div><div>Meta<b>${g.points}</b></div></div>
       ${s.paid ? `<dl>
         <div><dt>Entrada paga</dt><dd>${brl(s.entry)}</dd></div>
         <div><dt>Prêmio recebido</dt><dd>${brl(s.payout)}</dd></div>
-        <div><dt>Saldo fictício</dt><dd>${brl(s.balance)}</dd></div>
+        <div><dt>Saldo fictício</dt><dd>${brl(balance())}</dd></div>
       </dl>` : '<p>Treino: nada foi cobrado.</p>'}
-      <button class="big" id="home">Voltar ao início</button>
-      <button class="plain" id="again" ${s.paid && s.balance < s.entry ? 'disabled' : ''}>${s.paid ? `Jogar de novo por ${brl(s.entry)}` : 'Treinar de novo'}</button>
+      <button class="big" id="home">Voltar ao jogo</button>
+      <button class="plain" id="games">Ver outros jogos</button>
       <p class="small">Código da partida: ${s.seed}. Créditos fictícios.</p></section>`;
-  on('home', () => { s.phase = 'home'; render(); });
-  on('again', () => begin(s.paid));
+  const leave = (hash: string) => { s.phase = 'menu'; if (location.hash === hash) render(); else location.hash = hash; };
+  on('home', () => leave(`#jogo-${s.game}`));
+  on('games', () => leave('#jogos'));
 }
+
+addEventListener('hashchange', () => {
+  if (s.phase === 'play') return; // a partida só termina pelo próprio jogo
+  s.phase = 'menu';
+  render();
+  scrollTo(0, 0);
+});
+let width = innerWidth;
+addEventListener('resize', () => { if (s.phase === 'menu' && innerWidth !== width) paintCovers(); width = innerWidth; });
 
 function boot(data: unknown) {
   load();
   const d = data as { state?: State; saved?: unknown } | undefined;
-  if (d?.state && GAMES.some((g) => g.id === d.state!.game)) Object.assign(s, d.state);
+  if (d?.state && valid(d.state.ledger) && GAMES.some((g) => g.id === d.state!.game)) Object.assign(s, d.state);
   render(d?.saved);
 }
 const hot = window.claude?.hot;

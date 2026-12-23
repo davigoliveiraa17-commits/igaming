@@ -1,6 +1,6 @@
 # iGaming: jogos de habilidade
 
-Plataforma web de jogos de habilidade para celular. Jogos: **Corre, Capivara** (corrida de três faixas) e **Ladrilho** (blocos).
+Plataforma web de jogos de habilidade para celular. Jogos: **Deslize Polar** (pinguim no gelo), **Corre, Capivara** (corrida de três faixas) e **Ladrilho** (blocos).
 
 ## Rodar no VS Code
 
@@ -16,15 +16,17 @@ npm run build   # gera dist/index.html
 
 ## Como está organizado
 
-- `src/corrida/` e `src/blocos/`: um jogo por pasta. `engine.ts` tem as regras, sem tela, e pode rodar no servidor para refazer e conferir uma partida; `ui.ts` tem a tela.
+- `src/pinguim/`, `src/corrida/` e `src/blocos/`: um jogo por pasta. `engine.ts` tem as regras, sem tela, e pode rodar no servidor para refazer e conferir uma partida; `ui.ts` tem a tela.
 - `src/catalog.ts`: lista de jogos e metas.
 - `src/wallet.ts`: entradas e prêmios, em centavos.
+- `src/arcade.ts`: tela comum aos jogos de corrida (pausa, placar, efeitos).
+- `src/ledger.ts`: extrato; o saldo é sempre a soma dos lançamentos.
 - `src/sound.ts`: música e efeitos originais, gerados pelo navegador, sem arquivos de áudio.
-- `src/main.ts` e `src/style.css`: início, resultado e saldo.
+- `src/main.ts` e `src/style.css`: páginas da plataforma (Início, Jogos, Depósito, Saque, Extrato).
 
 ## Regras do projeto
 
-- **Créditos fictícios.** Não há depósito nem saque. Dinheiro real depende de parecer jurídico.
+- **Créditos fictícios.** Depósito e saque são simulados e não pedem dados de pagamento. Dinheiro real depende de parecer jurídico.
 - O jogador paga a entrada, escolhe a meta e recebe o prêmio se bater em 2 minutos. A casa paga o prêmio.
 - As peças e a pista são sorteadas por um código criado antes da partida. O jogo não muda conforme a pessoa, o saldo ou o valor da entrada.
 - As regras são iguais em todas as contas: não existe conta com jogo mais fácil.

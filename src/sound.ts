@@ -1,6 +1,6 @@
 // Música e efeitos originais, gerados na hora pelo navegador. Nenhum arquivo de áudio.
 type Channel = 'music' | 'fx';
-type Song = 'corrida' | 'blocos';
+export type Song = 'corrida' | 'blocos' | 'pinguim';
 const KEY = { music: 'fliperama.musica', fx: 'fliperama.som' };
 const LABEL = { music: 'Música', fx: 'Efeitos' };
 const on = { music: true, fx: true };
@@ -68,6 +68,9 @@ export const sfx = {
   power: () => [523, 659, 784, 1047].forEach((f, i) => fx(f, i * 0.06, 0.2, 'triangle', 0.15)),
   mark: () => [784, 1175].forEach((f, i) => fx(f, i * 0.09, 0.3, 'triangle', 0.14)),
   crash: () => { fx(170, 0, 0.4, 'sawtooth', 0.18, 40); air(0, 0.3, 0.4, 900, 120, 'lowpass'); },
+  // pinguim
+  stretch: (power: number) => fx(140 + power * 2.4, 0, 0.07, 'triangle', 0.13, 170 + power * 2.6),
+  launch: (power: number) => { fx(180, 0, 0.3, 'triangle', 0.24, 500 + power * 5); air(0, 0.55, 0.3, 500, 3800); },
   // blocos
   pick: () => { fx(420, 0, 0.07, 'sine', 0.16, 640); air(0, 0.02, 0.08, 3200); },
   hover: () => fx(900, 0, 0.025, 'sine', 0.05),
@@ -98,6 +101,15 @@ const SONGS = {
       14 . . 17 . . 14 . 10 . 14 . . 17 . .   14 . . 10 . . 5 . 10 . 14 . . . . .
       15 . . 19 . . 15 . 10 . 15 . . 19 . .   14 . 11 . 7 . 11 . 14 . 17 . 19 . . .`),
   },
+  pinguim: {
+    bpm: 124, root: 262,
+    bass: [0, 7, 9, 5, 0, 7, 5, 7],
+    chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12], [0, 4, 7], [7, 11, 14], [5, 9, 12], [7, 11, 14]],
+    lead: parse(`12 . 16 . 19 . . 16 . . 14 . 16 . . .   14 . 11 . 7 . . 11 . . 14 . 19 . . .
+      21 . 16 . 12 . . 16 . . 21 . 19 . . .   17 . 21 . 24 . . 21 . . 17 . 16 . 14 .
+      12 . 19 . 16 . . 19 . . 24 . 19 . . .   14 . 19 . 23 . . 19 . . 14 . 11 . . .
+      17 . 16 . 17 . . 21 . . 17 . 12 . . .   14 . 16 . 17 . 19 . 23 . . . . . . .`),
+  },
   blocos: {
     bpm: 88, root: 196,
     bass: [0, 9, 5, 7, 0, 4, 5, 7],
@@ -120,6 +132,13 @@ function playStep(name: Song, i: number, t: number, len: number) {
     if ([0, 3, 6, 8, 11, 14].includes(k)) m((s.root / 4) * semi(s.bass[bar]), len * 2, 'triangle', 0.2);
     if ([2, 5, 10, 13].includes(k)) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.1, 'triangle', 0.03); // cavaquinho
     if (lead !== null) { m(s.root * semi(lead), len * 2.6, 'square', 0.026); m(s.root * 2 * semi(lead), len * 2, 'sine', 0.045); }
+  } else if (name === 'pinguim') {
+    if (k === 0 || k === 8 || k === 11) m(120, 0.13, 'sine', 0.22, 45);
+    if (k === 4 || k === 12) noise('music', t, 0.11, 0.07, 1900);
+    if (k % 2 === 0) noise('music', t, 0.035, k % 4 === 0 ? 0.045 : 0.025, 8500, 8500, 'highpass'); // guizo
+    if (k % 4 === 0 || k === 14) m((s.root / 4) * semi(s.bass[bar]), len * 2.6, 'triangle', 0.19);
+    if (k % 4 === 2) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.4, 'triangle', 0.03);
+    if (lead !== null) { m(s.root * 2 * semi(lead), len * 4, 'sine', 0.06); m(s.root * 8 * semi(lead), len * 1.6, 'sine', 0.011); } // sinos
   } else {
     if (k === 0) m((s.root / 2) * semi(s.bass[bar] > 6 ? s.bass[bar] - 12 : s.bass[bar]), len * 14, 'sine', 0.15);
     if (k % 2 === 0) m(s.root * semi(s.chords[bar][[0, 1, 2, 1][(k / 2) % 4]]), len * 5, 'sine', 0.05);

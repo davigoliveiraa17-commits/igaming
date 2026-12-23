@@ -2,7 +2,8 @@
 // É só um ponto de partida: as metas precisam ser revistas com partidas de pessoas reais.
 import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/blocos/engine.ts';
 import { MAX_TICKS, newRun, step } from '../src/corrida/engine.ts';
-import { bot } from './bot.ts';
+import { MAX_TICKS as ICE_TICKS, newSlide, step as slide } from '../src/pinguim/engine.ts';
+import { bot, slideBot } from './bot.ts';
 
 const MATCHES = 400;
 const TARGETS = [100, 150, 200, 250, 300, 350, 400, 500, 600];
@@ -49,7 +50,7 @@ for (const p of PLAYERS) {
   console.log(p.name.padEnd(13), TARGETS.map((x) => `${x}: ${Math.round((100 * scores.filter((s) => s >= x).length) / MATCHES)}%`).join('  '));
 }
 
-// Na corrida, a chance de falhar em cada fileira é uma suposição, não uma medida.
+// Nos jogos de corrida, a chance de falhar em cada fileira é uma suposição, não uma medida.
 console.log('Corre, Capivara (moedas)');
 for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01], ['muito bom', 0.004]] as const) {
   const coins = Array.from({ length: MATCHES }, (_, n) => {
@@ -61,4 +62,17 @@ for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01
     return r.coins;
   });
   console.log(name.padEnd(13), [80, 160, 260, 400].map((x) => `${x}: ${Math.round((100 * coins.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
+}
+
+console.log('Deslize Polar (peixes)');
+for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01], ['muito bom', 0.004]] as const) {
+  const fish = Array.from({ length: MATCHES }, (_, n) => {
+    const s = newSlide(`simulacao-${n}`, 70);
+    const luck = new Map<number, boolean>();
+    while (!s.dead && s.tick < ICE_TICKS) {
+      slide(s, slideBot(s, (row) => { if (!luck.has(row)) luck.set(row, Math.random() >= miss); return luck.get(row)!; }));
+    }
+    return s.fish;
+  });
+  console.log(name.padEnd(13), [100, 200, 320, 450].map((x) => `${x}: ${Math.round((100 * fish.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
 }
