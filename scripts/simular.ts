@@ -3,7 +3,7 @@
 import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/blocos/engine.ts';
 import { MAX_TICKS, newRun, step } from '../src/corrida/engine.ts';
 import { MAX_TICKS as ICE_TICKS, newSlide, step as slide } from '../src/pinguim/engine.ts';
-import { bot, slideBot } from './bot.ts';
+import { bot, fallBot, fallGame, slideBot } from './bot.ts';
 
 const MATCHES = 400;
 const TARGETS = [100, 150, 200, 250, 300, 350, 400, 500, 600];
@@ -75,4 +75,14 @@ for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01
     return s.fish;
   });
   console.log(name.padEnd(13), [100, 200, 320, 450].map((x) => `${x}: ${Math.round((100 * fish.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
+}
+
+console.log('Cai, Pitanga (andares)');
+for (const [name, turn, wait, miss] of [['iniciante', 35, 24, 0.12], ['médio', 50, 18, 0.05], ['bom', 70, 13, 0.02], ['muito bom', 90, 9, 0.008]] as const) {
+  const floors = Array.from({ length: MATCHES }, (_, n) => {
+    const luck = new Map<number, boolean>();
+    const careful = (b: number) => { if (!luck.has(b)) luck.set(b, Math.random() >= miss); return luck.get(b)!; };
+    return fallGame(`simulacao-${n}`, fallBot(turn, wait, careful), 7200).passed;
+  });
+  console.log(name.padEnd(13), [30, 50, 70, 90, 110, 130, 150].map((x) => `${x}: ${Math.round((100 * floors.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
 }

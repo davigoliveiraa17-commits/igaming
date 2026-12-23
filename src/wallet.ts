@@ -1,6 +1,9 @@
 // Créditos FICTÍCIOS, sempre em centavos inteiros.
 
-export const DEPOSIT_LIMIT = 200;
+export const START = 200; // saldo de quem abre pela primeira vez
+export const DEPOSIT_MIN = 200;
+export const WITHDRAW_MIN = 1000;
+export const DEPOSITS = [200, 500, 1000];
 export const ENTRIES = [50, 100, 200];
 
 /** Metas iguais para todo mundo. `percent` é quanto da entrada volta ao bater a meta. */
@@ -12,6 +15,26 @@ export function settle(entry: number, goal: Goal, score: number): number {
   if (!ENTRIES.includes(entry)) throw new Error('entrada inválida');
   return score >= goal.points ? prizeFor(entry, goal) : 0;
 }
+
+/** Lê um valor digitado ("20", "20,5", "1.000,50") em centavos. Null se não for um valor. */
+export function parseBrl(text: string): number | null {
+  const t = text.replace(/R\$|\s/g, '');
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{0,2}))?$/.exec(t);
+  if (!m) return null;
+  const cents = Number(m[1].replaceAll('.', '')) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+export const plain = (cents: number) => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+
+/** Tipos de chave Pix. Só o formato é conferido, na tela; a chave nunca é guardada nem enviada. */
+export const PIX = {
+  cpf: { name: 'CPF', test: '000.000.000-00', mode: 'numeric', ok: (k: string) => /^\d{11}$/.test(k.replace(/[.\s-]/g, '')), help: 'O CPF tem 11 números.' },
+  cnpj: { name: 'CNPJ', test: '00.000.000/0000-00', mode: 'text', ok: (k: string) => /^[\da-z]{12}\d{2}$/i.test(k.replace(/[.\s/-]/g, '')), help: 'O CNPJ tem 14 letras ou números.' },
+  email: { name: 'E-mail', test: 'teste@exemplo.com', mode: 'email', ok: (k: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(k), help: 'Confira o e-mail, como em nome@exemplo.com.' },
+  telefone: { name: 'Telefone', test: '(00) 90000-0000', mode: 'tel', ok: (k: string) => /^(\+?55)?\d{10,11}$/.test(k.replace(/[()\s-]/g, '')), help: 'Coloque o DDD e o número.' },
+  aleatoria: { name: 'Aleatória', test: '00000000-0000-4000-8000-000000000000', mode: 'text', ok: (k: string) => /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(k), help: 'A chave aleatória tem 32 letras e números, separados por traços.' },
+} as const;
+export type PixType = keyof typeof PIX;
 
 export const brl = (cents: number) =>
   (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

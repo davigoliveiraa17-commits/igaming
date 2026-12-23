@@ -8,8 +8,11 @@ import { KIND_LABEL, add, balanceOf, matchResult, valid, type Entry, type Kind }
 import { drawSlide } from './pinguim/art';
 import { newSlide } from './pinguim/engine';
 import { mountPinguim } from './pinguim/ui';
+import { drawTower } from './pitanga/art';
+import { newFall } from './pitanga/engine';
+import { mountPitanga } from './pitanga/ui';
 import { bindSoundButtons, sfx, soundButtons, startMusic, stopMusic, unlockSound } from './sound';
-import { DEPOSIT_LIMIT, ENTRIES, brl, prizeFor, settle } from './wallet';
+import { DEPOSITS, DEPOSIT_MIN, ENTRIES, PIX, START, WITHDRAW_MIN, brl, parseBrl, plain, prizeFor, settle, type PixType } from './wallet';
 
 type GameId = GameInfo['id'];
 interface State {
@@ -28,15 +31,15 @@ declare global {
 }
 
 const KEY = 'fliperama.v3', OLD_KEY = 'ladrilho.v2';
-const MOUNT = { blocos: mountBlocos, corrida: mountCorrida, pinguim: mountPinguim };
+const MOUNT = { blocos: mountBlocos, corrida: mountCorrida, pinguim: mountPinguim, pitanga: mountPitanga };
 const $app = document.getElementById('app')!;
 const $live = document.getElementById('live')!;
 const opening = (amount: number): Entry[] => [{ at: Date.now(), kind: 'inicial', amount }];
-const s: State = { phase: 'menu', game: 'pinguim', paid: true, entry: 100, goal: 0, ledger: opening(DEPOSIT_LIMIT), seed: '', score: 0, payout: 0 };
+const s: State = { phase: 'menu', game: 'pitanga', paid: true, entry: 100, goal: 0, ledger: opening(START), seed: '', score: 0, payout: 0 };
 let session: Session | null = null;
 let filter: 'tudo' | 'partidas' | 'deposito' | 'saque' = 'tudo';
 let genre = 'Todos';
-let amount = { deposito: DEPOSIT_LIMIT, saque: 0 };
+let pixType: PixType = 'cpf';
 let notice = '';
 
 const info = (id: GameId = s.game) => GAMES.find((g) => g.id === id)!;
@@ -132,6 +135,7 @@ function paintCovers() {
     const ctx = c.getContext('2d')!;
     ctx.scale(d, d);
     if (c.dataset.art === 'corrida') draw(ctx, r.width, r.height, { ...newRun('CAPA'), z: 26 }, 0, 0);
+    else if (c.dataset.art === 'pitanga') drawTower(ctx, r.width, r.height, { ...newFall('CAPA'), next: 7, depth: 19.6, rot: 420, v: -3 }, 0, { cam: 19.6 });
     else drawSlide(ctx, r.width, r.height, { ...newSlide('CAPA'), z: 34, x: -0.6, vx: -4 }, 0.6);
   });
 }
@@ -168,22 +172,75 @@ function gamePage() {
       <p class="small">Se não bater a meta, você perde a entrada.</p>
       ${soundButtons()}</section></div>`;
 }
-function moneyPage(kind: 'deposito' | 'saque') {
+type Money = 'deposito' | 'saque';
+function moneyPage(kind: Money) {
   const out = kind === 'saque', have = balance();
-  const options = out ? [...new Set([50, 100, 200, have])].filter((v) => v > 0 && v <= have) : ENTRIES;
-  if (!options.includes(amount[kind])) amount[kind] = options.at(-1) ?? 0;
   const past = s.ledger.filter((e) => e.kind === kind).slice(-5).reverse();
+  const field = (value: string) => `<label class="field" for="value">${out ? 'Valor do saque' : 'Outro valor'}
+      <span><i>R$</i><input id="value" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0,00" value="${value}" aria-describedby="error"></span></label>`;
   return `<div class="head"><h1>${out ? 'Saque' : 'Depósito'}</h1></div>
     ${notice ? `<p class="ok" role="status">${notice}</p>` : ''}
     <div class="split"><section class="sheet">
       <h2>${out ? 'Quanto você quer sacar?' : 'Quanto você quer depositar?'}</h2>
-      ${options.length ? `<div class="entries" role="group" aria-label="Valor">${options.map((v) =>
-        `<button data-amount="${v}" aria-pressed="${v === amount[kind]}">${brl(v)}${out && v === have ? '<small>saldo todo</small>' : ''}</button>`).join('')}</div>
-      <button class="big" id="confirm">${out ? 'Simular saque' : 'Simular depósito'} de ${brl(amount[kind])}</button>` : '<p>Você não tem saldo para sacar.</p>'}
-      <p class="small">${out ? 'O valor sai do saldo fictício. Nenhum dinheiro é enviado e não pedimos chave Pix.'
-        : `Limite de ${brl(DEPOSIT_LIMIT)} por depósito. O valor entra na hora no saldo fictício. Não pedimos Pix nem cartão.`}</p>
+      ${out ? `<div class="have"><span>Saldo disponível<b>${brl(have)}</b></span><button class="plain" id="all" ${have < WITHDRAW_MIN ? 'disabled' : ''}>Usar tudo</button></div>
+      ${field('')}
+      <p class="small">Saque mínimo de ${brl(WITHDRAW_MIN)}.${have < WITHDRAW_MIN ? ' Seu saldo está abaixo disso.' : ''}</p>
+      <h2>Tipo de chave Pix</h2>
+      <div class="entries keys" role="group" aria-label="Tipo de chave Pix">${Object.entries(PIX).map(([id, k]) =>
+        `<button data-pix="${id}" aria-pressed="${id === pixType}">${k.name}</button>`).join('')}</div>
+      <label class="field" for="key">Sua chave
+        <span><input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" aria-describedby="error"></span></label>
+      <button class="link" id="test">Preencher com uma chave de teste</button>`
+      : `<div class="entries" role="group" aria-label="Valores prontos">${DEPOSITS.map((v) => `<button data-amount="${v}">${brl(v)}</button>`).join('')}</div>
+      ${field(plain(DEPOSIT_MIN))}
+      <p class="small">Depósito mínimo de ${brl(DEPOSIT_MIN)}.</p>`}
+      <p class="error" id="error" role="alert"></p>
+      <button class="big" id="confirm">${out ? 'Sacar' : 'Depositar'}</button>
+      <p class="sim">${out ? '<b>Simulação.</b> Nenhum dinheiro é enviado. A chave não é guardada nem enviada, então prefira a chave de teste.'
+        : '<b>Simulação.</b> Nada é cobrado. O valor entra na hora no saldo fictício.'}</p>
     </section><section class="sheet"><h2>${out ? 'Últimos saques' : 'Últimos depósitos'}</h2>
       ${past.length ? rows(past) : `<p>${out ? 'Nenhum saque ainda.' : 'Nenhum depósito ainda.'}</p>`}</section></div>`;
+}
+/** Os campos mudam sem redesenhar a página, para não perder o que foi digitado. */
+function bindMoney(kind: Money) {
+  const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const out = kind === 'saque', value = get<HTMLInputElement>('value'), key = get<HTMLInputElement>('key'), go = get('confirm'), error = get('error');
+  const each = (name: string, fn: (b: HTMLElement, v: string) => void) => document.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((b) => fn(b, b.dataset[name]!));
+  const refresh = () => {
+    const cents = parseBrl(value.value);
+    error.textContent = '';
+    for (const f of [value, key]) f?.removeAttribute('aria-invalid');
+    go.textContent = `${out ? 'Sacar' : 'Depositar'}${cents ? ` ${brl(cents)}` : ''}`;
+    each('amount', (b, v) => b.setAttribute('aria-pressed', String(Number(v) === cents)));
+    each('pix', (b, v) => b.setAttribute('aria-pressed', String(v === pixType)));
+    if (key) { key.inputMode = PIX[pixType].mode; key.placeholder = PIX[pixType].test; }
+  };
+  const fail = (field: HTMLInputElement, text: string) => { error.textContent = text; field.setAttribute('aria-invalid', 'true'); field.focus(); };
+  const tap = (fn: () => void) => () => { unlockSound(); sfx.tap(); fn(); refresh(); };
+  each('amount', (b, v) => b.addEventListener('click', tap(() => { value.value = plain(Number(v)); })));
+  each('pix', (b, v) => b.addEventListener('click', tap(() => { if (v !== pixType) key.value = ''; pixType = v as PixType; })));
+  on('all', tap(() => { value.value = plain(balance()); }));
+  on('test', tap(() => { key.value = PIX[pixType].test; }));
+  const confirm = () => {
+    const cents = parseBrl(value.value);
+    refresh();
+    if (!cents) return fail(value, `Digite o valor que você quer ${out ? 'sacar' : 'depositar'}.`);
+    if (!out && cents < DEPOSIT_MIN) return fail(value, `O depósito mínimo é de ${brl(DEPOSIT_MIN)}.`);
+    if (out && cents < WITHDRAW_MIN) return fail(value, `O saque mínimo é de ${brl(WITHDRAW_MIN)}.`);
+    if (out && cents > balance()) return fail(value, `Você tem ${brl(balance())} disponíveis para sacar.`);
+    if (out && !PIX[pixType].ok(key.value.trim())) return fail(key, PIX[pixType].help);
+    if (!post(kind, out ? -cents : cents)) return;
+    unlockSound(); sfx.tap();
+    notice = out ? `Saque simulado de ${brl(cents)}. Nenhum dinheiro foi enviado.` : `${brl(cents)} fictícios entraram no seu saldo.`;
+    render();
+    scrollTo(0, 0);
+  };
+  on('confirm', confirm);
+  for (const f of [value, key]) {
+    f?.addEventListener('input', refresh);
+    f?.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirm(); });
+  }
+  refresh();
 }
 function statementPage() {
   const total = (k: Kind) => balanceOf(s.ledger.filter((e) => e.kind === k)), net = matchResult(s.ledger);
@@ -216,15 +273,8 @@ function bindMenu() {
   pick('filter', (v) => { filter = v as typeof filter; });
   pick('e', (v) => { s.entry = Number(v); });
   pick('g', (v) => { s.goal = Number(v); });
-  pick('amount', (v) => { amount[view().page as 'deposito' | 'saque'] = Number(v); });
-  on('confirm', () => {
-    const kind = view().page as 'deposito' | 'saque', value = amount[kind];
-    if (!post(kind, kind === 'saque' ? -value : value)) return;
-    unlockSound(); sfx.tap();
-    notice = kind === 'saque' ? `Saque simulado de ${brl(value)}. Nenhum dinheiro foi enviado.` : `${brl(value)} fictícios entraram no seu saldo.`;
-    render();
-    scrollTo(0, 0);
-  });
+  const page = view().page;
+  if (page === 'deposito' || page === 'saque') bindMoney(page);
   on('go', () => begin(true));
   on('practice', () => begin(false));
   bindSoundButtons();

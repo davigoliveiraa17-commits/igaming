@@ -1,6 +1,6 @@
 // Música e efeitos originais, gerados na hora pelo navegador. Nenhum arquivo de áudio.
 type Channel = 'music' | 'fx';
-export type Song = 'corrida' | 'blocos' | 'pinguim';
+export type Song = 'corrida' | 'blocos' | 'pinguim' | 'pitanga';
 const KEY = { music: 'fliperama.musica', fx: 'fliperama.som' };
 const LABEL = { music: 'Música', fx: 'Efeitos' };
 const on = { music: true, fx: true };
@@ -71,6 +71,9 @@ export const sfx = {
   // pinguim
   stretch: (power: number) => fx(140 + power * 2.4, 0, 0.07, 'triangle', 0.13, 170 + power * 2.6),
   launch: (power: number) => { fx(180, 0, 0.3, 'triangle', 0.24, 500 + power * 5); air(0, 0.55, 0.3, 500, 3800); },
+  // pitanga
+  bounce: () => { fx(300, 0, 0.12, 'sine', 0.22, 520); fx(150, 0, 0.07, 'triangle', 0.14, 90); },
+  smash: () => { fx(120, 0, 0.25, 'sine', 0.32, 45); air(0, 0.22, 0.32, 1400, 300); [660, 990].forEach((f, i) => fx(f, 0.03 + i * 0.05, 0.2, 'triangle', 0.11)); },
   // blocos
   pick: () => { fx(420, 0, 0.07, 'sine', 0.16, 640); air(0, 0.02, 0.08, 3200); },
   hover: () => fx(900, 0, 0.025, 'sine', 0.05),
@@ -110,6 +113,15 @@ const SONGS = {
       12 . 19 . 16 . . 19 . . 24 . 19 . . .   14 . 19 . 23 . . 19 . . 14 . 11 . . .
       17 . 16 . 17 . . 21 . . 17 . 12 . . .   14 . 16 . 17 . 19 . 23 . . . . . . .`),
   },
+  pitanga: {
+    bpm: 108, root: 233,
+    bass: [0, 9, 2, 7, 0, 9, 5, 7],
+    chords: [[4, 7, 11], [9, 12, 16], [5, 9, 12], [5, 11, 14], [4, 7, 11], [9, 12, 16], [5, 9, 16], [5, 11, 14]],
+    lead: parse(`. . 19 . . 16 . 14 . . 16 . 12 . . .   . . 16 . . 12 . 9 . . 12 . . . . .
+      . . 17 . . 14 . 12 . . 14 . 9 . . .   . . 14 . . 17 . 19 . . 23 . . . . .
+      . . 24 . . 19 . 16 . . 19 . 14 . . .   . . 21 . . 16 . 12 . . 16 . . . . .
+      . . 17 . 16 . 17 . 21 . . 17 . . 14 .   . . 19 . . 17 . 14 . . 11 . . . . .`),
+  },
   blocos: {
     bpm: 88, root: 196,
     bass: [0, 9, 5, 7, 0, 4, 5, 7],
@@ -139,6 +151,13 @@ function playStep(name: Song, i: number, t: number, len: number) {
     if (k % 4 === 0 || k === 14) m((s.root / 4) * semi(s.bass[bar]), len * 2.6, 'triangle', 0.19);
     if (k % 4 === 2) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.4, 'triangle', 0.03);
     if (lead !== null) { m(s.root * 2 * semi(lead), len * 4, 'sine', 0.06); m(s.root * 8 * semi(lead), len * 1.6, 'sine', 0.011); } // sinos
+  } else if (name === 'pitanga') { // balanço de bossa com marimba
+    if (k % 8 === 0) m(110, 0.13, 'sine', 0.2, 50);
+    if ([0, 3, 6, 10, 13].includes(k)) noise('music', t, 0.025, 0.09, 2300);
+    if (k % 2 === 0) noise('music', t, 0.03, 0.022, 7800, 7800, 'highpass');
+    if (k % 8 === 0 || k % 8 === 6) m((s.root / 4) * semi(s.bass[bar] + (k % 8 === 6 ? 7 : 0)), len * 4, 'triangle', 0.19);
+    if ([2, 5, 8, 11, 14].includes(k)) for (const n of s.chords[bar]) m(s.root * semi(n), len * 1.5, 'sine', 0.04);
+    if (lead !== null) { m(s.root * semi(lead), len * 3.2, 'sine', 0.09); m(s.root * 4 * semi(lead), len * 0.8, 'sine', 0.02); }
   } else {
     if (k === 0) m((s.root / 2) * semi(s.bass[bar] > 6 ? s.bass[bar] - 12 : s.bass[bar]), len * 14, 'sine', 0.15);
     if (k % 2 === 0) m(s.root * semi(s.chords[bar][[0, 1, 2, 1][(k / 2) % 4]]), len * 5, 'sine', 0.05);

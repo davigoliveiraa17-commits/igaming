@@ -11,12 +11,18 @@ export interface Match {
 export type Mount = (host: HTMLElement, match: Match) => Session;
 
 export interface GameInfo {
-  id: 'corrida' | 'pinguim' | 'blocos'; name: string; type: 'Corrida' | 'Blocos';
+  id: 'pitanga' | 'corrida' | 'pinguim' | 'blocos'; name: string; type: 'Queda' | 'Corrida' | 'Blocos';
   unit: string; yours: string; short: string; how: string; goals: Goal[];
 }
 
 /** Metas iguais para todo mundo, calibradas com `npm run simular`. */
 export const GAMES: GameInfo[] = [
+  {
+    id: 'pitanga', name: 'Cai, Pitanga', type: 'Queda', unit: 'andares', yours: 'Seus andares',
+    short: 'Gire a torre de frutas e caia pelos vãos.',
+    how: 'Arraste o dedo para os lados para girar a torre e deixar a pitanga cair pelos vãos. Não encoste nos espinhos roxos. Passando três andares seguidos, ela embala e quebra o próximo.',
+    goals: [{ points: 60, percent: 120 }, { points: 90, percent: 150 }, { points: 120, percent: 200 }],
+  },
   {
     id: 'pinguim', name: 'Deslize Polar', type: 'Corrida', unit: 'peixes', yours: 'Seus peixes',
     short: 'Lance o pinguim e desça o gelo pegando peixes.',

@@ -1,5 +1,5 @@
 // Extrato em créditos FICTÍCIOS. O saldo é sempre a soma dos lançamentos.
-import { DEPOSIT_LIMIT } from './wallet';
+import { DEPOSIT_MIN, WITHDRAW_MIN } from './wallet';
 
 export type Kind = 'inicial' | 'deposito' | 'saque' | 'entrada' | 'premio';
 export interface Entry { at: number; kind: Kind; amount: number; note?: string } // valor em centavos, com sinal
@@ -14,7 +14,8 @@ export const balanceOf = (list: Entry[]) => list.reduce((sum, e) => sum + e.amou
 export function add(list: Entry[], kind: Kind, amount: number, at: number, note?: string): Entry[] | null {
   if (!Number.isInteger(amount) || amount === 0) return null;
   if ((amount < 0) !== (kind === 'saque' || kind === 'entrada')) return null;
-  if (kind === 'deposito' && amount > DEPOSIT_LIMIT) return null;
+  if (kind === 'deposito' && amount < DEPOSIT_MIN) return null;
+  if (kind === 'saque' && -amount < WITHDRAW_MIN) return null;
   if (balanceOf(list) + amount < 0) return null;
   const next = [...list, { at, kind, amount, ...(note ? { note } : {}) }];
   if (next.length <= MAX) return next;

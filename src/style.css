@@ -156,7 +156,7 @@ a { color: inherit; }
 .end { width: 100%; }
 a:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; border-radius: 10px; }
 @media (min-width: 720px) {
-  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .sums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .split, .game { grid-template-columns: 1fr 1fr; align-items: start; }
   .poster .art { aspect-ratio: 4 / 5; }
@@ -170,3 +170,22 @@ a:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; border-rad
   .links a { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 11px; }
   .page { padding-bottom: 32px; }
 }
+
+/* depósito e saque */
+.keys { grid-template-columns: repeat(2, 1fr); }
+.keys button:last-child { grid-column: 1 / -1; }
+.field { display: grid; gap: 6px; font-weight: 700; }
+.field span { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 14px; border: 2px solid #8fa6d6; border-radius: 14px; background: var(--white); }
+.field span:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--sky); }
+.field span:has([aria-invalid=true]) { border-color: #b3142b; }
+.field i { font-style: normal; font-weight: 800; }
+.field input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 18px; }
+.field input::placeholder { color: #5b6b91; font-weight: 500; }
+.have { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.have b { display: block; font-size: 26px; line-height: 1.2; }
+.have .plain { width: auto; padding: 0 18px; }
+.link { justify-self: start; min-height: 44px; background: none; color: var(--blue); font-weight: 700; text-decoration: underline; }
+.error { color: #b3142b; font-weight: 700; }
+.error:empty { display: none; }
+.sim { padding: 12px 14px; border-radius: 14px; background: #fff2c9; font-size: 15px; }
+.plain:disabled { opacity: .55; }
