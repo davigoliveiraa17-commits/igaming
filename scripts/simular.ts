@@ -1,8 +1,10 @@
 // Estima quantas partidas batem cada meta, com jogadores simulados. Uso: npm run simular
 // É só um ponto de partida: as metas precisam ser revistas com partidas de pessoas reais.
-import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/engine.ts';
+import { SIZE, canPlace, newGame, play, type Game, type Placed } from '../src/blocos/engine.ts';
+import { MAX_TICKS, newRun, step } from '../src/corrida/engine.ts';
+import { bot } from './bot.ts';
 
-const GAMES = 400;
+const MATCHES = 400;
 const TARGETS = [100, 150, 200, 250, 300, 350, 400, 500, 600];
 const PLAYERS = [
   { name: 'iniciante', seconds: 4, noise: 14 },
@@ -33,8 +35,9 @@ function choose(g: Game, noise: number, t: number): Placed | null {
   return top;
 }
 
+console.log('Ladrilho (pontos)');
 for (const p of PLAYERS) {
-  const scores = Array.from({ length: GAMES }, (_, n) => {
+  const scores = Array.from({ length: MATCHES }, (_, n) => {
     let g = newGame(`simulacao-${n}`);
     for (let t = p.seconds * 1000; t <= 120_000; t += p.seconds * 1000) {
       const r = choose(g, p.noise, t);
@@ -43,5 +46,19 @@ for (const p of PLAYERS) {
     }
     return g.score;
   });
-  console.log(p.name.padEnd(13), TARGETS.map((x) => `${x}: ${Math.round((100 * scores.filter((s) => s >= x).length) / GAMES)}%`).join('  '));
+  console.log(p.name.padEnd(13), TARGETS.map((x) => `${x}: ${Math.round((100 * scores.filter((s) => s >= x).length) / MATCHES)}%`).join('  '));
+}
+
+// Na corrida, a chance de falhar em cada fileira é uma suposição, não uma medida.
+console.log('Corre, Capivara (moedas)');
+for (const [name, miss] of [['iniciante', 0.05], ['médio', 0.025], ['bom', 0.01], ['muito bom', 0.004]] as const) {
+  const coins = Array.from({ length: MATCHES }, (_, n) => {
+    const r = newRun(`simulacao-${n}`);
+    const luck = new Map<number, boolean>();
+    while (!r.dead && r.tick < MAX_TICKS) {
+      step(r, bot(r, (row) => { if (!luck.has(row)) luck.set(row, Math.random() >= miss); return luck.get(row)!; }));
+    }
+    return r.coins;
+  });
+  console.log(name.padEnd(13), [60, 120, 200, 300].map((x) => `${x}: ${Math.round((100 * coins.filter((c) => c >= x).length) / MATCHES)}%`).join('  '));
 }

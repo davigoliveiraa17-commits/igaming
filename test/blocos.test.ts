@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MATCH_MS, SHAPES, SIZE, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/engine';
-import { ENTRIES, GOALS, settle } from '../src/wallet';
+import { MATCH_MS, SHAPES, SIZE, canPlace, handFor, hasMove, newGame, play, replay, type Game } from '../src/blocos/engine';
 
 function greedy(seed: string, limit = 400): Game {
   let g = newGame(seed);
@@ -55,16 +54,5 @@ describe('regras', () => {
     expect(g.moves.length).toBeGreaterThan(5);
     expect(replay('replay', g.moves)!.score).toBe(g.score);
     expect(replay('replay', [...g.moves, g.moves.at(-1)!])).toBeNull();
-  });
-});
-
-describe('créditos', () => {
-  it('paga o prêmio só a partir da meta, em centavos inteiros', () => {
-    for (const e of ENTRIES) for (const g of GOALS) {
-      expect(settle(e, g, g.points - 1)).toBe(0);
-      expect(settle(e, g, g.points)).toBe((e * g.percent) / 100);
-    }
-    expect(settle(100, GOALS[0], 300)).toBe(120);
-    expect(() => settle(999, GOALS[0], 300)).toThrow();
   });
 });

@@ -1,6 +1,8 @@
 // Regras do jogo de blocos. Sem DOM e sem relógio próprio: o mesmo código pode
 // rodar no servidor para refazer a partida e conferir a pontuação.
 
+import { hash } from '../hash.ts';
+
 export const SIZE = 8;
 export const HAND = 3;
 export const MATCH_MS = 120_000;
@@ -27,14 +29,6 @@ export const SHAPES: Shape[] = PATTERNS.map((p, i) => ({
   cells: p.split('/').flatMap((line, r) =>
     [...line].flatMap((ch, c) => (ch === '1' ? [[r, c] as [number, number]] : []))),
 }));
-
-function hash(text: string): number {
-  let h = 2166136261;
-  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
-  h = Math.imul(h ^ (h >>> 16), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return (h ^ (h >>> 16)) >>> 0;
-}
 
 /** As peças dependem só do código da partida e da rodada, nunca de como a pessoa joga. */
 export function handFor(seed: string, round: number): Shape[] {
